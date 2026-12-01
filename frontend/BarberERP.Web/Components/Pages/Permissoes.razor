@@ -1,7 +1,9 @@
 @page "/permissoes"
+@using Microsoft.AspNetCore.Components.WebAssembly.Hosting
 @inject AutenticacaoApiService AutenticacaoApi
 @inject UsuariosApiService UsuariosApi
 @inject NavigationManager Navigation
+@inject IWebAssemblyHostEnvironment Env
 
 <PageTitle>Gerenciar Permissões — Barber ERP</PageTitle>
 
@@ -136,6 +138,9 @@ else if (_usuarioLogado != null)
     [SupplyParameterFromQuery(Name = "usuarioId")]
     public long? UsuarioIdQuery { get; set; }
 
+    [SupplyParameterFromQuery(Name = "preview")]
+    public string? Preview { get; set; }
+
     private UsuarioAutenticadoWeb? _usuarioLogado;
     private bool _carregando = true;
     private int _abaAtiva;
@@ -162,6 +167,13 @@ else if (_usuarioLogado != null)
 
     protected override async Task OnInitializedAsync()
     {
+        if (!string.IsNullOrEmpty(Preview) && Env.IsDevelopment())
+        {
+            CarregarDadosPreview();
+            _carregando = false;
+            return;
+        }
+
         _usuarioLogado = await AutenticacaoApi.ObterUsuarioAtualAsync();
         if (_usuarioLogado == null)
         {
@@ -290,5 +302,52 @@ else if (_usuarioLogado != null)
         _mensagemDialogo = erro;
         _textoBotaoDialogo = "OK";
         _dialogoAberto = true;
+    }
+
+    private void CarregarDadosPreview()
+    {
+        _usuarioLogado = new UsuarioAutenticadoWeb
+        {
+            UsuarioId = 1,
+            NomeUsuario = "Camila",
+            Email = "camila@barbeariadompedro.com.br",
+            EmpresaId = 1,
+            NomeEmpresa = "Barbearia Dom Pedro",
+            Papel = "Proprietario"
+        };
+
+        _catalogo =
+        [
+            new() { Id = 1, Codigo = "barbearia.gerenciar", Nome = "Gerenciar barbearia", Modulo = "Barbearia" },
+            new() { Id = 2, Codigo = "clientes.cadastrar", Nome = "Cadastrar clientes", Modulo = "Clientes" },
+            new() { Id = 3, Codigo = "servicos.cadastrar", Nome = "Cadastrar serviços", Modulo = "Serviços" },
+            new() { Id = 4, Codigo = "agenda.lancar", Nome = "Lançar agendamentos", Modulo = "Agenda" },
+            new() { Id = 5, Codigo = "agenda.consultar_geral", Nome = "Consultar agenda geral", Modulo = "Agenda" },
+            new() { Id = 6, Codigo = "comissoes.consultar_proprias", Nome = "Consultar comissões próprias", Modulo = "Financeiro" },
+            new() { Id = 7, Codigo = "usuarios.gerenciar", Nome = "Gerenciar usuários", Modulo = "Usuários" }
+        ];
+
+        _grupos =
+        [
+            new() { Id = 1, Nome = "Proprietario", PermissaoIds = [1, 2, 3, 4, 5, 6, 7] },
+            new() { Id = 2, Nome = "Barbeiro", PermissaoIds = [4, 6] }
+        ];
+
+        _usuarios =
+        [
+            new() { UsuarioEmpresaId = 2, UsuarioId = 2, Nome = "João Barbeiro", Email = "joao@barbeariadompedro.com.br", GrupoId = 2, NomeGrupo = "Barbeiro", Ativo = true }
+        ];
+
+        SelecionarGrupo("2");
+        _usuarioSelecionadoId = "2";
+        _permissoesUsuario = _catalogo.Select(p => new PermissaoEfetivaUsuarioWeb
+        {
+            PermissaoId = p.Id,
+            Codigo = p.Codigo,
+            Nome = p.Nome,
+            Modulo = p.Modulo,
+            PermitidoNoGrupo = p.Id is 4 or 6,
+            ExcecaoIndividual = p.Id == 2 ? true : null
+        }).ToList();
     }
 }

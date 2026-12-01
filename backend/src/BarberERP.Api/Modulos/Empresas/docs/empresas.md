@@ -11,3 +11,7 @@ Representa as barbearias cadastradas na plataforma Barber ERP (`empresa`), inclu
 3. Informa os dados do primeiro `Proprietario` (`Nome`, `Email`, `Telefone`) e define uma senha provisória (ou gera uma temporária).
 4. O sistema cria a empresa, os grupos padrão (`Proprietario` e `Barbeiro`), o usuário proprietário com `exige_troca_senha = true` e o vínculo em `usuario_empresa`.
 5. No primeiro acesso, o proprietário é obrigado a cadastrar sua senha definitiva.
+
+## 3. Documentação Detalhada
+- [Documentação do Service (Fluxo)](service.md)
+- [Documentação das Configurações (EF Core)](configuracoes.md)

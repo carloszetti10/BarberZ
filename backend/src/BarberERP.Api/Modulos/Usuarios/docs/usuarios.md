@@ -45,3 +45,7 @@ Gerenciar os usuários das barbearias (`Proprietario` e `Barbeiro`), seus víncu
 - `PUT /api/permissoes/grupos/{grupoId}`: atualiza as permissões padrão de um grupo (exige `permissoes.gerenciar`).
 - `GET /api/permissoes/usuarios/{usuarioEmpresaId}`: lista permissões efetivas do usuário (grupo + exceção individual).
 - `PUT /api/permissoes/usuarios/{usuarioEmpresaId}`: salva exceções individuais (`Permitido = true/false/null`).
+
+## 5. Documentação Detalhada
+- [Documentação dos Services (Fluxos e Métodos)](service.md)
+- [Documentação das Configurações (EF Core)](configuracoes.md)

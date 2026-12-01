@@ -1,7 +1,9 @@
 @page "/usuarios"
+@using Microsoft.AspNetCore.Components.WebAssembly.Hosting
 @inject AutenticacaoApiService AutenticacaoApi
 @inject UsuariosApiService UsuariosApi
 @inject NavigationManager Navigation
+@inject IWebAssemblyHostEnvironment Env
 
 <PageTitle>Usuários — Barber ERP</PageTitle>
 
@@ -173,6 +175,9 @@ else if (_usuarioLogado != null)
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "preview")]
+    public string? Preview { get; set; }
+
     private UsuarioAutenticadoWeb? _usuarioLogado;
     private bool _carregando = true;
     private bool _salvando;
@@ -201,6 +206,13 @@ else if (_usuarioLogado != null)
 
     protected override async Task OnInitializedAsync()
     {
+        if (!string.IsNullOrEmpty(Preview) && Env.IsDevelopment())
+        {
+            CarregarDadosPreview();
+            _carregando = false;
+            return;
+        }
+
         _usuarioLogado = await AutenticacaoApi.ObterUsuarioAtualAsync();
         if (_usuarioLogado == null)
         {
@@ -335,5 +347,42 @@ else if (_usuarioLogado != null)
         _mensagemDialogo = mensagem;
         _textoBotaoDialogo = "OK";
         _dialogoAberto = true;
+    }
+
+    private void CarregarDadosPreview()
+    {
+        _usuarioLogado = new UsuarioAutenticadoWeb
+        {
+            UsuarioId = 1,
+            NomeUsuario = "Camila",
+            Email = "camila@barbeariadompedro.com.br",
+            EmpresaId = 1,
+            NomeEmpresa = "Barbearia Dom Pedro",
+            Papel = "Proprietario"
+        };
+
+        _catalogo =
+        [
+            new() { Id = 1, Codigo = "barbearia.gerenciar", Nome = "Gerenciar barbearia", Modulo = "Barbearia" },
+            new() { Id = 2, Codigo = "clientes.cadastrar", Nome = "Cadastrar clientes", Modulo = "Clientes" },
+            new() { Id = 3, Codigo = "agenda.lancar", Nome = "Lançar agendamentos", Modulo = "Agenda" },
+            new() { Id = 4, Codigo = "agenda.consultar_propria", Nome = "Consultar própria agenda", Modulo = "Agenda" },
+            new() { Id = 5, Codigo = "comissoes.consultar_proprias", Nome = "Consultar comissões próprias", Modulo = "Financeiro" },
+            new() { Id = 6, Codigo = "usuarios.gerenciar", Nome = "Gerenciar usuários", Modulo = "Usuários" }
+        ];
+
+        _grupos =
+        [
+            new() { Id = 1, Nome = "Proprietario", PermissaoIds = [1, 2, 3, 4, 5, 6] },
+            new() { Id = 2, Nome = "Barbeiro", PermissaoIds = [3, 4, 5] }
+        ];
+
+        _usuarios =
+        [
+            new() { UsuarioEmpresaId = 1, UsuarioId = 1, Nome = "Camila", Email = "camila@barbeariadompedro.com.br", Telefone = "(11) 99999-0001", GrupoId = 1, NomeGrupo = "Proprietario", Ativo = true },
+            new() { UsuarioEmpresaId = 2, UsuarioId = 2, Nome = "João Barbeiro", Email = "joao@barbeariadompedro.com.br", Telefone = "(11) 99999-0002", GrupoId = 2, NomeGrupo = "Barbeiro", Ativo = true }
+        ];
+
+        AoSelecionarGrupo("2");
     }
 }

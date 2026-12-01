@@ -165,4 +165,8 @@ erDiagram
 
 - **Decisão:** estrutura inicial criada apenas com classes, interfaces, DTOs e comentários explicativos antes da implementação da lógica.
 - **Pendência:** integrar com os módulos `Usuarios` e `Empresas` via interfaces de `Service` assim que forem modelados.
-- **Pendência:** implementar middleware de proteção CSRF (`X-Requested-With: BarberERP`) e rate limiting na página pública `/b/{slug}`.
+- **Pendência:** implementar rate limiting na página pública `/b/{slug}`.
+
+## 8. Documentação Detalhada
+- [Documentação do Service (Fluxo e Métodos)](service.md)
+- [Documentação das Configurações (EF Core e OpcoesAutenticacao)](configuracoes.md)

@@ -11,3 +11,7 @@ Gerencia a conta exclusiva do **Administrador Master** da plataforma Barber ERP,
 - **Troca obrigatória no primeiro acesso:** `exige_troca_senha = true` força a definição de uma senha definitiva no primeiro login.
 - **Painel exclusivo:** `/admin`, separado do painel das barbearias.
 - **Evolução prevista:** autenticação em dois fatores (2FA) obrigatória para o Master e auditoria de todas as ações administrativas.
+
+## 3. Documentação Detalhada
+- [Documentação do Service e Fluxo CLI](service.md)
+- [Documentação das Configurações (EF Core)](configuracoes.md)
