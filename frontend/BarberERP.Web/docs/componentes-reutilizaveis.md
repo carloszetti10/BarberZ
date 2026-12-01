@@ -11,10 +11,19 @@ flowchart TD
     Comp["Components/Compartilhados/"] --> Dlg["DialogoMensagem.razor (Confirmação, Aviso e Erro)"]
     Comp --> Toast["ToastMensagem.razor (Notificação flutuante)"]
     Comp --> Tema["BotaoAlternarTema.razor (Modo Claro e Escuro)"]
+    Comp --> Cab["CabecalhoPainel.razor (Barra superior e navegação)"]
+    Comp --> Sel["CampoSelecao.razor (Select modo claro/escuro)"]
     Comp --> Marca["PainelMarcaBarbearia.razor (Identidade visual)"]
     Comp --> Campo["CampoFormulario.razor (Input com ícone e senha)"]
 
     Dlg --> Login["Login.razor (Responsivo + Tema)"]
+    Dlg --> Usuarios["Usuarios.razor"]
+    Dlg --> Permissoes["Permissoes.razor"]
+    Cab --> Painel["Painel.razor"]
+    Cab --> Usuarios
+    Cab --> Permissoes
+    Sel --> Usuarios
+    Sel --> Permissoes
     Toast --> Login
     Tema --> Login
     Tema --> Catalogo["CatalogoDialogos.razor"]

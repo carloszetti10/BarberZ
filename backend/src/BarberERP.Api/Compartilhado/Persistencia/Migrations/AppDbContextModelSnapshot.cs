@@ -86,6 +86,54 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                     b.ToTable("auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("BarberERP.Api.Modulos.AdminSistema.Models.AdministradorSistema", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("ExigeTrocaSenha")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exige_troca_senha");
+
+                    b.Property<string>("HashSenha")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hash_senha");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_administradores_sistema_email");
+
+                    b.ToTable("administradores_sistema", (string)null);
+                });
+
             modelBuilder.Entity("BarberERP.Api.Modulos.Autenticacao.Models.EventoSeguranca", b =>
                 {
                     b.Property<long>("Id")
@@ -140,6 +188,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("AdministradorSistemaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("administrador_sistema_id");
+
                     b.Property<string>("AgenteUsuario")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -149,7 +201,7 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
-                    b.Property<long>("EmpresaId")
+                    b.Property<long?>("EmpresaId")
                         .HasColumnType("bigint")
                         .HasColumnName("empresa_id");
 
@@ -182,7 +234,7 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ultimo_acesso_em");
 
-                    b.Property<long>("UsuarioId")
+                    b.Property<long?>("UsuarioId")
                         .HasColumnType("bigint")
                         .HasColumnName("usuario_id");
 
@@ -260,6 +312,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<DateTime?>("DataVencimento")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("data_vencimento");
+
                     b.Property<string>("FusoHorario")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -271,6 +327,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nome");
+
+                    b.Property<long?>("PlanoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plano_id");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -285,6 +345,91 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasDatabaseName("ux_empresa_slug");
 
                     b.ToTable("empresa", (string)null);
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.GrupoPermissao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nome");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Nome")
+                        .IsUnique()
+                        .HasDatabaseName("ux_grupos_permissoes_empresa_id_nome");
+
+                    b.ToTable("grupos_permissoes", (string)null);
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.GrupoPermissaoItem", b =>
+                {
+                    b.Property<long>("GrupoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<long>("PermissaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("permissao_id");
+
+                    b.HasKey("GrupoId", "PermissaoId");
+
+                    b.HasIndex("PermissaoId");
+
+                    b.ToTable("grupo_permissoes", (string)null);
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.Permissao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("modulo");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_permissoes_codigo");
+
+                    b.ToTable("permissoes", (string)null);
                 });
 
             modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.Usuario", b =>
@@ -310,6 +455,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("ExigeTrocaSenha")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exige_troca_senha");
+
                     b.Property<string>("HashSenha")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -321,6 +470,11 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nome");
+
+                    b.Property<string>("Telefone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefone");
 
                     b.HasKey("Id");
 
@@ -352,6 +506,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("empresa_id");
 
+                    b.Property<long?>("GrupoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("grupo_id");
+
                     b.Property<string>("Papel")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -366,11 +524,64 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
 
                     b.HasIndex("EmpresaId");
 
+                    b.HasIndex("GrupoId");
+
                     b.HasIndex("UsuarioId", "EmpresaId")
                         .IsUnique()
                         .HasDatabaseName("ux_usuario_empresa_usuario_id_empresa_id");
 
                     b.ToTable("usuario_empresa", (string)null);
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.UsuarioPermissao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("PermissaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("permissao_id");
+
+                    b.Property<bool>("Permitido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("permitido");
+
+                    b.Property<long>("UsuarioEmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_empresa_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PermissaoId");
+
+                    b.HasIndex("UsuarioEmpresaId", "PermissaoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_usuario_permissoes_usuario_empresa_id_permissao_id");
+
+                    b.ToTable("usuario_permissoes", (string)null);
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.GrupoPermissaoItem", b =>
+                {
+                    b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.GrupoPermissao", "Grupo")
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.Permissao", "Permissao")
+                        .WithMany()
+                        .HasForeignKey("PermissaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Grupo");
+
+                    b.Navigation("Permissao");
                 });
 
             modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.UsuarioEmpresa", b =>
@@ -381,6 +592,10 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.GrupoPermissao", "Grupo")
+                        .WithMany()
+                        .HasForeignKey("GrupoId");
+
                     b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
@@ -389,7 +604,28 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
 
                     b.Navigation("Empresa");
 
+                    b.Navigation("Grupo");
+
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("BarberERP.Api.Modulos.Usuarios.Models.UsuarioPermissao", b =>
+                {
+                    b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.Permissao", "Permissao")
+                        .WithMany()
+                        .HasForeignKey("PermissaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberERP.Api.Modulos.Usuarios.Models.UsuarioEmpresa", "UsuarioEmpresa")
+                        .WithMany()
+                        .HasForeignKey("UsuarioEmpresaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permissao");
+
+                    b.Navigation("UsuarioEmpresa");
                 });
 #pragma warning restore 612, 618
         }

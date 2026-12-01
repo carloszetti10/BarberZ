@@ -21,9 +21,9 @@ public class UsuarioAutenticadoDto
     public string Email { get; set; } = string.Empty;
 
     /// <summary>
-    /// Identificador da barbearia ativa na sessão atual.
+    /// Identificador da barbearia ativa na sessão atual (nulo para AdmSistema).
     /// </summary>
-    public long EmpresaId { get; set; }
+    public long? EmpresaId { get; set; }
 
     /// <summary>
     /// Nome da barbearia ativa na sessão atual.

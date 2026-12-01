@@ -7,8 +7,10 @@
 - **RF03 — Proteção contra força bruta:** Bloquear temporariamente após 5 falhas em 15 minutos para o mesmo e-mail e limitar a 10 tentativas por minuto por IP. A mensagem de erro deve ser genérica.
 - **RF04 — Gestão de sessões:** Permitir que o usuário autenticado liste suas sessões ativas, encerre uma sessão específica ou encerre todas as sessões.
 - **RF05 — Troca de senha:** Permitir troca de senha (mínimo 8 caracteres com letras e números), encerrando automaticamente todas as outras sessões ativas.
-- **RF06 — Contexto do usuário logado:** Expor dados do usuário logado (`/api/autenticacao/eu`), incluindo empresa ativa e papel (`Proprietario` ou `Barbeiro`).
-- **RF07 — Primeiro acesso (CLI/Comando):** Comando `criar-proprietario` para criar a primeira barbearia e seu usuário proprietário sem cadastro público no MVP.
+- **RF06 — Contexto do usuário logado:** Expor dados do usuário logado (`/api/autenticacao/eu`), incluindo empresa ativa e papel (`AdmSistema`, `Proprietario` ou `Barbeiro`).
+- **RF07 — Primeiro acesso Master (CLI/Comando):** Comando `criar-admsistema` cria o Administrador Master em `administradores_sistema` (tabela separada das barbearias), com troca obrigatória de senha no primeiro acesso, acesso exclusivo em `/admin` e suporte futuro a 2FA.
+- **RF07.1 — Criação de barbearia e proprietário pelo Master:** Pelo painel `/admin`, o Master cria a barbearia e o primeiro `Proprietario` com senha provisória; no primeiro acesso o proprietário define sua senha definitiva.
+- **RF07.2 — Grupos de permissões e exceções individuais:** Grupos padrão (`Proprietario` e `Barbeiro`) personalizáveis pelo proprietário, além de exceções individuais em `usuario_permissoes`.
 
 ## 2. Cadastros (Fase 2 do MVP)
 

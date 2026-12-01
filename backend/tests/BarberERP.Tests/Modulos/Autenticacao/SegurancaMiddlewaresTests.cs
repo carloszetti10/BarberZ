@@ -2,6 +2,8 @@ using System.Text.Encodings.Web;
 using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Compartilhado.Middlewares;
 using BarberERP.Api.Compartilhado.Persistencia;
+using BarberERP.Api.Modulos.AdminSistema.Models;
+using BarberERP.Api.Modulos.AdminSistema.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Models;
 using BarberERP.Api.Modulos.Autenticacao.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Services;
@@ -78,6 +80,34 @@ public class SegurancaMiddlewaresTests
         Assert.False(resultado.Succeeded);
     }
 
+    [Fact]
+    public async Task AutenticacaoCookieHandler_AdmSistemaAtivo_DeveAutenticarSemEmpresaId()
+    {
+        await using var db = CriarDbContextDeTeste();
+        var (tokenBruto, hashToken) = GeradorTokenSessao.Gerar();
+
+        db.AdministradoresSistema.Add(new AdministradorSistema { Id = 1, Nome = "Adm", Email = "adm@barber.com", HashSenha = "hash", Ativo = true });
+        db.Sessoes.Add(new Sessao
+        {
+            Id = 77,
+            UsuarioId = null,
+            AdministradorSistemaId = 1,
+            EmpresaId = null,
+            Papel = ConstantesAutenticacao.Papeis.AdmSistema,
+            HashToken = hashToken,
+            CriadoEm = DateTime.UtcNow,
+            UltimoAcessoEm = DateTime.UtcNow,
+            ExpiraEm = DateTime.UtcNow.AddDays(14)
+        });
+        await db.SaveChangesAsync();
+
+        var resultado = await ExecutarHandlerAsync(db, tokenBruto);
+
+        Assert.True(resultado.Succeeded);
+        Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, resultado.Principal!.FindFirst(ConstantesAutenticacao.Claims.Papel)?.Value);
+        Assert.Null(resultado.Principal!.FindFirst(ConstantesAutenticacao.Claims.EmpresaId));
+    }
+
     private static AppDbContext CriarDbContextDeTeste()
     {
         var opcoesDb = new DbContextOptionsBuilder<AppDbContext>()
@@ -123,7 +153,7 @@ public class SegurancaMiddlewaresTests
     private static async Task<AuthenticateResult> ExecutarHandlerAsync(AppDbContext db, string tokenBruto)
     {
         var sessaoRepo = new SessaoRepository(db);
-        var identidade = new ProvedorIdentidadeAutenticacao(new UsuarioRepository(db));
+        var identidade = new ProvedorIdentidadeAutenticacao(new UsuarioRepository(db), new AdmSistemaRepository(db));
         var opcoesMonitor = new MonitorOpcoesSimples(new AuthenticationSchemeOptions());
 
         var handler = new AutenticacaoCookieHandler(

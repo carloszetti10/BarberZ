@@ -28,7 +28,7 @@ public class UsuarioAutenticadoWeb
     public long UsuarioId { get; set; }
     public string NomeUsuario { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
-    public long EmpresaId { get; set; }
+    public long? EmpresaId { get; set; }
     public string NomeEmpresa { get; set; } = string.Empty;
     public string Papel { get; set; } = string.Empty;
 }

@@ -17,4 +17,10 @@ builder.Services.AddHttpClient<AutenticacaoApiService>(client =>
 })
 .AddHttpMessageHandler<CookieCredenciaisHandler>();
 
+builder.Services.AddHttpClient<UsuariosApiService>(client =>
+{
+    client.BaseAddress = new Uri(urlApi);
+})
+.AddHttpMessageHandler<CookieCredenciaisHandler>();
+
 await builder.Build().RunAsync();

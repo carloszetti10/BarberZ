@@ -1,0 +1,294 @@
+@page "/permissoes"
+@inject AutenticacaoApiService AutenticacaoApi
+@inject UsuariosApiService UsuariosApi
+@inject NavigationManager Navigation
+
+<PageTitle>Gerenciar Permissões — Barber ERP</PageTitle>
+
+@if (_carregando)
+{
+    <div class="min-h-screen flex items-center justify-center bg-background dark:bg-dark-bg text-on-surface-variant dark:text-dark-muted">
+        <p class="font-body text-body-md">Carregando permissões...</p>
+    </div>
+}
+else if (_usuarioLogado != null)
+{
+    <div class="min-h-screen bg-background dark:bg-dark-bg text-on-background dark:text-dark-text p-4 sm:p-gutter-lg transition-colors">
+        <div class="max-w-4xl mx-auto flex flex-col gap-gutter-lg">
+
+            <CabecalhoPainel NomeEmpresa="@_usuarioLogado.NomeEmpresa"
+                             NomeUsuario="@_usuarioLogado.NomeUsuario"
+                             Papel="@_usuarioLogado.Papel" />
+
+            <!-- Abas: Permissões do Grupo vs Exceções Individuais -->
+            <div class="flex flex-wrap gap-2">
+                <button type="button"
+                        @onclick="() => _abaAtiva = 0"
+                        class="px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaAtiva == 0 ? "bg-primary text-on-primary border-primary" : "bg-surface dark:bg-dark-card border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+                    1. Permissões por Grupo
+                </button>
+                <button type="button"
+                        @onclick="() => _abaAtiva = 1"
+                        class="px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaAtiva == 1 ? "bg-primary text-on-primary border-primary" : "bg-surface dark:bg-dark-card border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+                    2. Exceções Individuais
+                </button>
+            </div>
+
+            @if (_abaAtiva == 0)
+            {
+                <section class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-end">
+                        <CampoSelecao Id="grp-select"
+                                      Rotulo="Selecione o grupo"
+                                      Valor="@_grupoSelecionadoId"
+                                      ValorChanged="SelecionarGrupo">
+                            @foreach (var g in _grupos)
+                            {
+                                <option value="@g.Id">@g.Nome</option>
+                            }
+                        </CampoSelecao>
+
+                        <button type="button"
+                                @onclick="ConfirmarSalvarGrupo"
+                                class="px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                            Salvar Permissões do Grupo
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm pt-2">
+                        @foreach (var perm in _catalogo)
+                        {
+                            var marcada = _permissoesMarcadasGrupo.Contains(perm.Id);
+                            <label class="p-3 rounded border border-outline-variant dark:border-dark-border bg-surface-container-low dark:bg-dark-card-alt flex items-center justify-between gap-2 cursor-pointer">
+                                <div class="flex flex-col">
+                                    <span class="font-title text-title-sm text-on-surface dark:text-dark-text">@perm.Nome</span>
+                                    <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">@perm.Modulo</span>
+                                </div>
+                                <input type="checkbox"
+                                       checked="@marcada"
+                                       @onchange="e => AlternarPermissaoGrupo(perm.Id, (bool)(e.Value ?? false))"
+                                       class="rounded border-outline dark:border-dark-border text-primary" />
+                            </label>
+                        }
+                    </div>
+                </section>
+            }
+            else
+            {
+                <section class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-end">
+                        <CampoSelecao Id="usr-exc-select"
+                                      Rotulo="Selecione o usuário"
+                                      Valor="@_usuarioSelecionadoId"
+                                      ValorChanged="SelecionarUsuarioAsync">
+                            @foreach (var u in _usuarios)
+                            {
+                                <option value="@u.UsuarioEmpresaId">@u.Nome (@u.NomeGrupo)</option>
+                            }
+                        </CampoSelecao>
+
+                        <button type="button"
+                                @onclick="ConfirmarSalvarExcecoes"
+                                class="px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                            Salvar Exceções Individuais
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-gutter-sm pt-2">
+                        @foreach (var item in _permissoesUsuario)
+                        {
+                            <div class="p-3 rounded border border-outline-variant dark:border-dark-border bg-surface-container-low dark:bg-dark-card-alt flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="flex flex-col">
+                                    <span class="font-title text-title-sm text-on-surface dark:text-dark-text">@item.Nome</span>
+                                    <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">
+                                        @item.Modulo · Padrão do grupo: @(item.PermitidoNoGrupo ? "Permitido" : "Bloqueado")
+                                    </span>
+                                </div>
+
+                                <select value="@ObterValorExcecao(item.ExcecaoIndividual)"
+                                        @onchange="e => DefinirExcecao(item, e.Value?.ToString())"
+                                        class="px-3 py-2 rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-body-sm text-on-surface dark:text-dark-text">
+                                    <option value="grupo">Seguir grupo</option>
+                                    <option value="sim">Liberar (Exceção)</option>
+                                    <option value="nao">Bloquear (Exceção)</option>
+                                </select>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+
+    <DialogoMensagem Aberto="@_dialogoAberto"
+                     Tipo="@_tipoDialogo"
+                     Titulo="@_tituloDialogo"
+                     Mensagem="@_mensagemDialogo"
+                     TextoBotaoPrincipal="@_textoBotaoDialogo"
+                     TextoBotaoCancelar="Cancelar"
+                     AoConfirmar="ExecutarAcaoConfirmadaAsync"
+                     AoCancelar="() => _dialogoAberto = false" />
+
+    <ToastMensagem Visivel="@_toastVisivel" Mensagem="@_toastMensagem" />
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "usuarioId")]
+    public long? UsuarioIdQuery { get; set; }
+
+    private UsuarioAutenticadoWeb? _usuarioLogado;
+    private bool _carregando = true;
+    private int _abaAtiva;
+
+    private List<PermissaoSistemaWeb> _catalogo = new();
+    private List<GrupoPermissaoWeb> _grupos = new();
+    private List<UsuarioBarbeariaWeb> _usuarios = new();
+
+    private string _grupoSelecionadoId = string.Empty;
+    private HashSet<long> _permissoesMarcadasGrupo = new();
+
+    private string _usuarioSelecionadoId = string.Empty;
+    private List<PermissaoEfetivaUsuarioWeb> _permissoesUsuario = new();
+
+    private bool _dialogoAberto;
+    private TipoDialogo _tipoDialogo = TipoDialogo.Confirmacao;
+    private string _tituloDialogo = string.Empty;
+    private string _mensagemDialogo = string.Empty;
+    private string _textoBotaoDialogo = "Confirmar";
+    private string _acaoPendente = string.Empty;
+
+    private bool _toastVisivel;
+    private string _toastMensagem = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _usuarioLogado = await AutenticacaoApi.ObterUsuarioAtualAsync();
+        if (_usuarioLogado == null)
+        {
+            Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        _catalogo = await UsuariosApi.ListarCatalogoPermissoesAsync();
+        _grupos = await UsuariosApi.ListarGruposAsync();
+
+        if (_grupos.Count > 0)
+            SelecionarGrupo(_grupos[0].Id.ToString());
+
+        var (dadosUsuarios, _) = await UsuariosApi.ListarUsuariosAsync();
+        _usuarios = dadosUsuarios?.Itens ?? new();
+
+        if (UsuarioIdQuery != null && _usuarios.Any(u => u.UsuarioEmpresaId == UsuarioIdQuery.Value))
+        {
+            _abaAtiva = 1;
+            await SelecionarUsuarioAsync(UsuarioIdQuery.Value.ToString());
+        }
+        else if (_usuarios.Count > 0)
+        {
+            await SelecionarUsuarioAsync(_usuarios[0].UsuarioEmpresaId.ToString());
+        }
+
+        _carregando = false;
+    }
+
+    private void SelecionarGrupo(string valor)
+    {
+        _grupoSelecionadoId = valor;
+        if (long.TryParse(valor, out var id))
+        {
+            var grupo = _grupos.FirstOrDefault(g => g.Id == id);
+            _permissoesMarcadasGrupo = grupo != null ? new HashSet<long>(grupo.PermissaoIds) : new();
+        }
+    }
+
+    private void AlternarPermissaoGrupo(long permissaoId, bool marcado)
+    {
+        if (marcado) _permissoesMarcadasGrupo.Add(permissaoId);
+        else _permissoesMarcadasGrupo.Remove(permissaoId);
+    }
+
+    private async Task SelecionarUsuarioAsync(string valor)
+    {
+        _usuarioSelecionadoId = valor;
+        if (long.TryParse(valor, out var id))
+        {
+            _permissoesUsuario = await UsuariosApi.ListarPermissoesUsuarioAsync(id);
+        }
+    }
+
+    private static string ObterValorExcecao(bool? excecao) =>
+        excecao == null ? "grupo" : (excecao.Value ? "sim" : "nao");
+
+    private static void DefinirExcecao(PermissaoEfetivaUsuarioWeb item, string? valor)
+    {
+        item.ExcecaoIndividual = valor switch
+        {
+            "sim" => true,
+            "nao" => false,
+            _ => null
+        };
+    }
+
+    private void ConfirmarSalvarGrupo()
+    {
+        _acaoPendente = "grupo";
+        _tipoDialogo = TipoDialogo.Confirmacao;
+        _tituloDialogo = "Salvar permissões do grupo?";
+        _mensagemDialogo = "Todos os usuários vinculados a este grupo passarão a seguir estas permissões (exceto exceções individuais).";
+        _textoBotaoDialogo = "Confirmar";
+        _dialogoAberto = true;
+    }
+
+    private void ConfirmarSalvarExcecoes()
+    {
+        _acaoPendente = "excecoes";
+        _tipoDialogo = TipoDialogo.Confirmacao;
+        _tituloDialogo = "Salvar exceções individuais?";
+        _mensagemDialogo = "As exceções definidas terão prioridade sobre as permissões padrão do grupo para este usuário.";
+        _textoBotaoDialogo = "Confirmar";
+        _dialogoAberto = true;
+    }
+
+    private async Task ExecutarAcaoConfirmadaAsync()
+    {
+        _dialogoAberto = false;
+
+        if (_acaoPendente == "grupo" && long.TryParse(_grupoSelecionadoId, out var grupoId))
+        {
+            var erro = await UsuariosApi.SalvarPermissoesGrupoAsync(grupoId, _permissoesMarcadasGrupo.ToList());
+            if (erro != null)
+            {
+                AbrirErro(erro);
+                return;
+            }
+
+            _grupos = await UsuariosApi.ListarGruposAsync();
+            _toastMensagem = "Permissões do grupo atualizadas!";
+            _toastVisivel = true;
+        }
+        else if (_acaoPendente == "excecoes" && long.TryParse(_usuarioSelecionadoId, out var usuarioId))
+        {
+            var erro = await UsuariosApi.SalvarExcecoesUsuarioAsync(usuarioId, _permissoesUsuario);
+            if (erro != null)
+            {
+                AbrirErro(erro);
+                return;
+            }
+
+            _toastMensagem = "Exceções individuais salvas!";
+            _toastVisivel = true;
+        }
+
+        _acaoPendente = string.Empty;
+    }
+
+    private void AbrirErro(string erro)
+    {
+        _acaoPendente = string.Empty;
+        _tipoDialogo = TipoDialogo.Erro;
+        _tituloDialogo = "Não foi possível salvar";
+        _mensagemDialogo = erro;
+        _textoBotaoDialogo = "OK";
+        _dialogoAberto = true;
+    }
+}

@@ -16,8 +16,9 @@ public class SessaoConfiguration : IEntityTypeConfiguration<Sessao>
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.Id).HasColumnName("id");
-        builder.Property(s => s.UsuarioId).HasColumnName("usuario_id").IsRequired();
-        builder.Property(s => s.EmpresaId).HasColumnName("empresa_id").IsRequired();
+        builder.Property(s => s.UsuarioId).HasColumnName("usuario_id");
+        builder.Property(s => s.AdministradorSistemaId).HasColumnName("administrador_sistema_id");
+        builder.Property(s => s.EmpresaId).HasColumnName("empresa_id");
         builder.Property(s => s.Papel).HasColumnName("papel").HasMaxLength(30).IsRequired();
         builder.Property(s => s.HashToken).HasColumnName("hash_token").HasMaxLength(64).IsRequired();
         builder.Property(s => s.EnderecoIp).HasColumnName("endereco_ip").HasMaxLength(45);

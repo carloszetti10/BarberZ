@@ -167,12 +167,33 @@ public class AutenticacaoServiceTests
         Assert.Equal(StatusCodes.Status404NotFound, ex.CodigoStatusHttp);
     }
 
+    [Fact]
+    public async Task EntrarAsync_AdmSistema_DeveCriarSessaoGlobalSemExigirBarbearia()
+    {
+        var (service, db, _) = CriarCenario(usuarioId: 10, empresaId: 7, qtdBarbearias: 0, ehAdmSistema: true);
+
+        var (resposta, tokenBruto) = await service.EntrarAsync(
+            new RequisicaoLoginDto { Email = "dono@barber.com", Senha = "Senha123" },
+            "127.0.0.1",
+            "Chrome");
+
+        Assert.True(resposta.LoginConcluido);
+        Assert.NotNull(tokenBruto);
+        Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, resposta.Usuario!.Papel);
+        Assert.Null(resposta.Usuario.EmpresaId);
+
+        var sessao = await db.Sessoes.SingleAsync();
+        Assert.Null(sessao.EmpresaId);
+        Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, sessao.Papel);
+    }
+
     private static (AutenticacaoService Service, AppDbContext Db, ProvedorIdentidadeFalso Identidade) CriarCenario(
         long usuarioId,
         long empresaId,
         int qtdBarbearias,
         bool usuarioAtivo = true,
-        long sessaoAtualId = 1)
+        long sessaoAtualId = 1,
+        bool ehAdmSistema = false)
     {
         var opcoesDb = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -181,7 +202,7 @@ public class AutenticacaoServiceTests
         var db = new AppDbContext(opcoesDb);
         var sessaoRepo = new SessaoRepository(db);
         var rastroRepo = new RastroSegurancaRepository(db);
-        var identidade = new ProvedorIdentidadeFalso(usuarioId, empresaId, qtdBarbearias, usuarioAtivo);
+        var identidade = new ProvedorIdentidadeFalso(usuarioId, empresaId, qtdBarbearias, usuarioAtivo, ehAdmSistema);
         var usuarioLogado = new UsuarioLogadoFalso(usuarioId, empresaId, sessaoAtualId);
         var opcoesAuth = Options.Create(new OpcoesAutenticacao());
 
@@ -195,15 +216,17 @@ public class AutenticacaoServiceTests
         private readonly long _empresaId;
         private readonly int _qtdBarbearias;
         private readonly bool _ativo;
+        private readonly bool _ehAdmSistema;
 
         public string HashSalvo { get; private set; }
 
-        public ProvedorIdentidadeFalso(long usuarioId, long empresaId, int qtdBarbearias, bool ativo)
+        public ProvedorIdentidadeFalso(long usuarioId, long empresaId, int qtdBarbearias, bool ativo, bool ehAdmSistema = false)
         {
             _usuarioId = usuarioId;
             _empresaId = empresaId;
             _qtdBarbearias = qtdBarbearias;
             _ativo = ativo;
+            _ehAdmSistema = ehAdmSistema;
             HashSalvo = new PasswordHasher<object>().HashPassword(new object(), "Senha123");
         }
 
@@ -218,6 +241,7 @@ public class AutenticacaoServiceTests
                 Nome = "Carlos Dono",
                 Email = "dono@barber.com",
                 HashSenha = HashSalvo,
+                EhAdmSistema = _ehAdmSistema,
                 Ativo = _ativo
             });
         }
@@ -233,9 +257,13 @@ public class AutenticacaoServiceTests
                 Nome = "Carlos Dono",
                 Email = "dono@barber.com",
                 HashSenha = HashSalvo,
+                EhAdmSistema = _ehAdmSistema,
                 Ativo = _ativo
             });
         }
+
+        public Task<bool> ValidarAdmSistemaAtivoAsync(long usuarioId) =>
+            Task.FromResult(_ativo && _ehAdmSistema && usuarioId == _usuarioId);
 
         public Task<List<VinculoBarbeariaDto>> ListarBarbeariasAtivasDoUsuarioAsync(long usuarioId)
         {

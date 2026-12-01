@@ -9,7 +9,7 @@ O desenvolvimento segue entrega **incremental e vertical por módulo** (banco, b
 3. Projeto `BarberERP.Api` (.NET 8) com Swagger, Serilog, `AppDbContext` (snake_case) e rota `/health`.
 4. Tratamento global de exceções (`AplicacaoExcecao`, `InfraestruturaExcecao`, `TratadorGlobalExcecoes`).
 5. **Módulo Autenticação + Contexto (`IUsuarioLogado`):** login por cookie `HttpOnly`, sessões, proteção CSRF, bloqueio por tentativas e rastro de segurança.
-6. Módulos **Empresas** e **Usuários** + comando `criar-proprietario`.
+6. Módulos **Empresas** e **Usuários** + comando `criar-admsistema` (que cria o `AdmSistema` para gerenciar barbearias e usuários `Proprietario` e `Barbeiro`).
 7. Filtro global por `EmpresaId`, auditoria automática (`IAuditavel`) e parâmetros (`CatalogoParametros`, `IParametroService`).
 8. Projeto de testes (`BarberERP.Tests`) com xUnit + Testcontainers e teste obrigatório de isolamento entre empresas.
 9. Frontend Blazor WebAssembly com componentes reutilizáveis, tema claro/escuro e tela de login funcional.

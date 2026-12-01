@@ -27,9 +27,15 @@ public class UsuarioLogado : IUsuarioLogado
                 return false;
 
             var usuarioId = TentarLerId(ConstantesAutenticacao.Claims.UsuarioId);
-            var empresaId = TentarLerId(ConstantesAutenticacao.Claims.EmpresaId);
+            if (usuarioId == null)
+                return false;
 
-            return usuarioId != null && empresaId != null;
+            // AdmSistema pode estar autenticado sem uma barbearia ativa; os demais papéis exigem EmpresaId.
+            var papel = Usuario?.FindFirst(ConstantesAutenticacao.Claims.Papel)?.Value;
+            if (papel == ConstantesAutenticacao.Papeis.AdmSistema)
+                return true;
+
+            return TentarLerId(ConstantesAutenticacao.Claims.EmpresaId) != null;
         }
     }
 

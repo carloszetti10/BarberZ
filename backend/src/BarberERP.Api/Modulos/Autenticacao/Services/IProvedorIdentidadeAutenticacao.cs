@@ -10,6 +10,7 @@ public interface IProvedorIdentidadeAutenticacao
     Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId);
     Task<List<VinculoBarbeariaDto>> ListarBarbeariasAtivasDoUsuarioAsync(long usuarioId);
     Task<VinculoBarbeariaDto?> ValidarAcessoSessaoAsync(long usuarioId, long empresaId);
+    Task<bool> ValidarAdmSistemaAtivoAsync(long usuarioId);
     Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha);
 }
 
@@ -22,6 +23,7 @@ public class UsuarioCredenciaisDto
     public string Nome { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string HashSenha { get; set; } = string.Empty;
+    public bool EhAdmSistema { get; set; }
     public bool Ativo { get; set; }
 }
 

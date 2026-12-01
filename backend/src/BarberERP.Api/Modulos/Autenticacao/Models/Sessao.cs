@@ -12,14 +12,20 @@ public class Sessao
     public long Id { get; set; }
 
     /// <summary>
-    /// Identificador do usuário dono desta sessão.
+    /// Identificador do usuário da barbearia dono desta sessão (nulo quando for AdmSistema).
     /// </summary>
-    public long UsuarioId { get; set; }
+    public long? UsuarioId { get; set; }
+
+    /// <summary>
+    /// Identificador do Administrador Master dono desta sessão (nulo para usuários das barbearias).
+    /// </summary>
+    public long? AdministradorSistemaId { get; set; }
 
     /// <summary>
     /// Identificador da barbearia (empresa) selecionada e fixada nesta sessão.
+    /// Nulo quando o usuário autenticado é AdmSistema (atua no nível da plataforma).
     /// </summary>
-    public long EmpresaId { get; set; }
+    public long? EmpresaId { get; set; }
 
     /// <summary>
     /// Papel exercido pelo usuário dentro da empresa ativa (ex.: "Proprietario", "Barbeiro").

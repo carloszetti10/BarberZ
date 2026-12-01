@@ -11,8 +11,7 @@ namespace BarberERP.Api.Compartilhado.Autenticacao;
 
 /// <summary>
 /// Esquema de autenticação oficial da API baseado no cookie HttpOnly "barber_sessao".
-/// Substitui a necessidade de setar o usuário manualmente em middleware e garante respostas 401/403 corretas com [Authorize].
-/// Também revalida se o usuário e o vínculo com a barbearia continuam ativos no banco.
+/// Revalida no banco se o usuário (AdmSistema, Proprietario ou Barbeiro) e o vínculo continuam ativos.
 /// </summary>
 public class AutenticacaoCookieHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
@@ -51,10 +50,36 @@ public class AutenticacaoCookieHandler : AuthenticationHandler<AuthenticationSch
         if (sessao == null || !SessaoEstaValida(sessao, agora))
             return AuthenticateResult.Fail("Sessão inválida ou expirada.");
 
-        // Revalida no banco se o usuário, a barbearia e o vínculo continuam ativos (e lê o papel atual).
-        var vinculoAtual = await _identidade.ValidarAcessoSessaoAsync(sessao.UsuarioId, sessao.EmpresaId);
-        if (vinculoAtual == null)
-            return AuthenticateResult.Fail("Usuário ou vínculo com a barbearia não está mais ativo.");
+        var claims = new List<Claim>
+        {
+            new(ConstantesAutenticacao.Claims.SessaoId, sessao.Id.ToString())
+        };
+
+        if (sessao.AdministradorSistemaId != null && sessao.Papel == ConstantesAutenticacao.Papeis.AdmSistema)
+        {
+            var admAtivo = await _identidade.ValidarAdmSistemaAtivoAsync(sessao.AdministradorSistemaId.Value);
+            if (!admAtivo)
+                return AuthenticateResult.Fail("Administrador do sistema inativo ou sem permissão.");
+
+            claims.Add(new Claim(ConstantesAutenticacao.Claims.UsuarioId, sessao.AdministradorSistemaId.Value.ToString()));
+            claims.Add(new Claim(ConstantesAutenticacao.Claims.Papel, ConstantesAutenticacao.Papeis.AdmSistema));
+            claims.Add(new Claim(ClaimTypes.Role, ConstantesAutenticacao.Papeis.AdmSistema));
+        }
+        else if (sessao.UsuarioId != null && sessao.EmpresaId != null)
+        {
+            var vinculoAtual = await _identidade.ValidarAcessoSessaoAsync(sessao.UsuarioId.Value, sessao.EmpresaId.Value);
+            if (vinculoAtual == null)
+                return AuthenticateResult.Fail("Usuário ou vínculo com a barbearia não está mais ativo.");
+
+            claims.Add(new Claim(ConstantesAutenticacao.Claims.UsuarioId, sessao.UsuarioId.Value.ToString()));
+            claims.Add(new Claim(ConstantesAutenticacao.Claims.EmpresaId, sessao.EmpresaId.Value.ToString()));
+            claims.Add(new Claim(ConstantesAutenticacao.Claims.Papel, vinculoAtual.Papel));
+            claims.Add(new Claim(ClaimTypes.Role, vinculoAtual.Papel));
+        }
+        else
+        {
+            return AuthenticateResult.Fail("Sessão inconsistente.");
+        }
 
         // Atualiza último acesso no máximo a cada 5 minutos para evitar escrita excessiva no banco.
         if (sessao.UltimoAcessoEm.AddMinutes(5) < agora)
@@ -63,20 +88,9 @@ public class AutenticacaoCookieHandler : AuthenticationHandler<AuthenticationSch
             await _sessaoRepository.AtualizarAsync(sessao);
         }
 
-        var claims = new[]
-        {
-            new Claim(ConstantesAutenticacao.Claims.UsuarioId, sessao.UsuarioId.ToString()),
-            new Claim(ConstantesAutenticacao.Claims.EmpresaId, sessao.EmpresaId.ToString()),
-            new Claim(ConstantesAutenticacao.Claims.SessaoId, sessao.Id.ToString()),
-            new Claim(ConstantesAutenticacao.Claims.Papel, vinculoAtual.Papel),
-            new Claim(ClaimTypes.Role, vinculoAtual.Papel)
-        };
-
         var identidade = new ClaimsIdentity(claims, NomeEsquema);
         var principal = new ClaimsPrincipal(identidade);
-        var ticket = new AuthenticationTicket(principal, NomeEsquema);
-
-        return AuthenticateResult.Success(ticket);
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, NomeEsquema));
     }
 
     private bool SessaoEstaValida(Sessao sessao, DateTime agoraUtc)

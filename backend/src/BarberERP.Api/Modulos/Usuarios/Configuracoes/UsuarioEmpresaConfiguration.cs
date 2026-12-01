@@ -15,6 +15,7 @@ public class UsuarioEmpresaConfiguration : IEntityTypeConfiguration<UsuarioEmpre
         builder.Property(ue => ue.Id).HasColumnName("id");
         builder.Property(ue => ue.UsuarioId).HasColumnName("usuario_id").IsRequired();
         builder.Property(ue => ue.EmpresaId).HasColumnName("empresa_id").IsRequired();
+        builder.Property(ue => ue.GrupoId).HasColumnName("grupo_id");
         builder.Property(ue => ue.Papel).HasColumnName("papel").HasMaxLength(30).IsRequired();
         builder.Property(ue => ue.Ativo).HasColumnName("ativo").IsRequired();
         builder.Property(ue => ue.CriadoEm).HasColumnName("criado_em").IsRequired();
@@ -30,5 +31,9 @@ public class UsuarioEmpresaConfiguration : IEntityTypeConfiguration<UsuarioEmpre
         builder.HasOne(ue => ue.Empresa)
             .WithMany()
             .HasForeignKey(ue => ue.EmpresaId);
+
+        builder.HasOne(ue => ue.Grupo)
+            .WithMany()
+            .HasForeignKey(ue => ue.GrupoId);
     }
 }

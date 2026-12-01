@@ -1,9 +1,11 @@
 using BarberERP.Api.Compartilhado.Auditoria;
 using BarberERP.Api.Compartilhado.Autenticacao;
+using BarberERP.Api.Compartilhado.Comandos;
 using BarberERP.Api.Compartilhado.Contexto;
 using BarberERP.Api.Compartilhado.Excecoes;
 using BarberERP.Api.Compartilhado.Middlewares;
 using BarberERP.Api.Compartilhado.Persistencia;
+using BarberERP.Api.Modulos.AdminSistema.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Services;
 using BarberERP.Api.Modulos.Usuarios.Repositories;
@@ -46,8 +48,12 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, opcoes) =>
 });
 
 // 4. Repositórios e Serviços dos Módulos
+builder.Services.AddScoped<IAdmSistemaRepository, AdmSistemaRepository>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IPermissaoRepository, PermissaoRepository>();
 builder.Services.AddScoped<IProvedorIdentidadeAutenticacao, ProvedorIdentidadeAutenticacao>();
+builder.Services.AddScoped<IPermissaoService, PermissaoService>();
+builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 
 builder.Services.AddScoped<ISessaoRepository, SessaoRepository>();
 builder.Services.AddScoped<IRastroSegurancaRepository, RastroSegurancaRepository>();
@@ -82,6 +88,16 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+// Executa comandos administrativos via CLI sem subir o servidor HTTP.
+if (args.Length > 0 && args[0].Equals("criar-admsistema", StringComparison.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var codigoSaida = await ComandoCriarAdmSistema.ExecutarAsync(db, args);
+    Environment.ExitCode = codigoSaida;
+    return;
+}
 
 app.UseExceptionHandler();
 

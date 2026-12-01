@@ -34,7 +34,7 @@ BarberERP/
 │   │   ├── Persistencia/   AppDbContext, interceptors
 │   │   ├── Auditoria/
 │   │   ├── Middlewares/    proteção CSRF, contexto de log
-│   │   ├── Comandos/       criar-proprietario
+│   │   ├── Comandos/       criar-admsistema
 │   │   └── Comum/          ResultadoPaginadoDto, FiltroPaginadoDto
 │   └── Modulos/
 │       ├── Empresas/

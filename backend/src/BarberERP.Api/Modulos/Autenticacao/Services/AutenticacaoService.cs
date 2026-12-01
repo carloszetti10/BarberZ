@@ -73,7 +73,21 @@ public class AutenticacaoService : IAutenticacaoService
 
         await RegistrarTentativaAsync(hashEmail, enderecoIp, sucesso: true, motivoFalha: null, agora);
 
-        // 3. Verifica em quais barbearias ativas o usuário tem acesso.
+        // 3. Se for AdmSistema (administrador da plataforma), cria sessão global sem exigir barbearia vinculada.
+        if (usuario.EhAdmSistema && dadosLogin.EmpresaId == null)
+        {
+            return await CriarSessaoLoginAsync(
+                usuario,
+                empresaId: null,
+                nomeEmpresa: "Administração do Sistema",
+                papel: ConstantesAutenticacao.Papeis.AdmSistema,
+                manterConectado: dadosLogin.ManterConectado,
+                enderecoIp,
+                agenteUsuario,
+                agora);
+        }
+
+        // 4. Verifica em quais barbearias ativas o usuário (Proprietario ou Barbeiro) tem acesso.
         var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
         if (barbearias.Count == 0)
         {
@@ -81,7 +95,7 @@ public class AutenticacaoService : IAutenticacaoService
             throw new AplicacaoExcecao("Usuário não possui barbearia ativa vinculada.", StatusCodes.Status403Forbidden);
         }
 
-        // 4. Se tem mais de uma barbearia e ainda não escolheu, devolve a lista para escolha.
+        // 5. Se tem mais de uma barbearia e ainda não escolheu, devolve a lista para escolha.
         if (barbearias.Count > 1 && dadosLogin.EmpresaId == null)
         {
             var respostaSelecao = new RespostaLoginDto
@@ -99,19 +113,41 @@ public class AutenticacaoService : IAutenticacaoService
             return (respostaSelecao, null);
         }
 
-        // 5. Define a barbearia escolhida (ou a única disponível) e valida o vínculo.
+        // 6. Define a barbearia escolhida (ou a única disponível) e valida o vínculo.
         var barbeariaEscolhida = SelecionarBarbearia(barbearias, dadosLogin.EmpresaId);
 
-        // 6. Cria a sessão salvando apenas o hash SHA-256 do token no banco.
-        var (tokenBruto, hashToken) = GeradorTokenSessao.Gerar();
+        return await CriarSessaoLoginAsync(
+            usuario,
+            barbeariaEscolhida.EmpresaId,
+            barbeariaEscolhida.NomeEmpresa,
+            barbeariaEscolhida.Papel,
+            dadosLogin.ManterConectado,
+            enderecoIp,
+            agenteUsuario,
+            agora);
+    }
 
-        var duracaoDias = dadosLogin.ManterConectado ? _opcoes.SessaoDuracaoMaximaDias : 1;
+    private async Task<(RespostaLoginDto Resposta, string? TokenBrutoSessao)> CriarSessaoLoginAsync(
+        UsuarioCredenciaisDto usuario,
+        long? empresaId,
+        string nomeEmpresa,
+        string papel,
+        bool manterConectado,
+        string enderecoIp,
+        string? agenteUsuario,
+        DateTime agora)
+    {
+        var (tokenBruto, hashToken) = GeradorTokenSessao.Gerar();
+        var duracaoDias = manterConectado ? _opcoes.SessaoDuracaoMaximaDias : 1;
+
+        var ehAdmSistema = papel == ConstantesAutenticacao.Papeis.AdmSistema;
 
         var novaSessao = new Sessao
         {
-            UsuarioId = usuario.UsuarioId,
-            EmpresaId = barbeariaEscolhida.EmpresaId,
-            Papel = barbeariaEscolhida.Papel,
+            UsuarioId = ehAdmSistema ? null : usuario.UsuarioId,
+            AdministradorSistemaId = ehAdmSistema ? usuario.UsuarioId : null,
+            EmpresaId = empresaId,
+            Papel = papel,
             HashToken = hashToken,
             EnderecoIp = enderecoIp,
             AgenteUsuario = agenteUsuario,
@@ -121,7 +157,7 @@ public class AutenticacaoService : IAutenticacaoService
         };
 
         await _sessaoRepository.AdicionarAsync(novaSessao);
-        await RegistrarEventoAsync(usuario.UsuarioId, barbeariaEscolhida.EmpresaId, "LoginSucesso", "Login realizado", enderecoIp, agora);
+        await RegistrarEventoAsync(usuario.UsuarioId, empresaId, "LoginSucesso", "Login realizado", enderecoIp, agora);
 
         var resposta = new RespostaLoginDto
         {
@@ -132,9 +168,9 @@ public class AutenticacaoService : IAutenticacaoService
                 UsuarioId = usuario.UsuarioId,
                 NomeUsuario = usuario.Nome,
                 Email = usuario.Email,
-                EmpresaId = barbeariaEscolhida.EmpresaId,
-                NomeEmpresa = barbeariaEscolhida.NomeEmpresa,
-                Papel = barbeariaEscolhida.Papel
+                EmpresaId = empresaId,
+                NomeEmpresa = nomeEmpresa,
+                Papel = papel
             }
         };
 
@@ -155,7 +191,7 @@ public class AutenticacaoService : IAutenticacaoService
             await _sessaoRepository.AtualizarAsync(sessao);
         }
 
-        await RegistrarEventoAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId, "Logout", "Logout manual", enderecoIp, agora);
+        await RegistrarEventoAsync(_usuarioLogado.UsuarioId, ObterEmpresaIdOpcional(), "Logout", "Logout manual", enderecoIp, agora);
     }
 
     public async Task<UsuarioAutenticadoDto> ObterUsuarioAtualAsync()
@@ -164,16 +200,22 @@ public class AutenticacaoService : IAutenticacaoService
         if (usuario == null)
             throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado.");
 
-        var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
-        var barbeariaAtiva = barbearias.FirstOrDefault(b => b.EmpresaId == _usuarioLogado.EmpresaId);
+        var empresaIdAtiva = ObterEmpresaIdOpcional();
+        var nomeEmpresa = "Administração do Sistema";
+
+        if (empresaIdAtiva != null)
+        {
+            var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
+            nomeEmpresa = barbearias.FirstOrDefault(b => b.EmpresaId == empresaIdAtiva.Value)?.NomeEmpresa ?? string.Empty;
+        }
 
         return new UsuarioAutenticadoDto
         {
             UsuarioId = usuario.UsuarioId,
             NomeUsuario = usuario.Nome,
             Email = usuario.Email,
-            EmpresaId = _usuarioLogado.EmpresaId,
-            NomeEmpresa = barbeariaAtiva?.NomeEmpresa ?? string.Empty,
+            EmpresaId = empresaIdAtiva,
+            NomeEmpresa = nomeEmpresa,
             Papel = _usuarioLogado.Papel
         };
     }
@@ -198,7 +240,7 @@ public class AutenticacaoService : IAutenticacaoService
         // Por segurança, encerra todas as outras sessões ativas e mantém apenas a atual.
         var agora = DateTime.UtcNow;
         await _sessaoRepository.RevogarSessoesDoUsuarioAsync(usuario.UsuarioId, agora, _usuarioLogado.SessaoId);
-        await RegistrarEventoAsync(usuario.UsuarioId, _usuarioLogado.EmpresaId, "SenhaTrocada", "Outras sessões encerradas", enderecoIp, agora);
+        await RegistrarEventoAsync(usuario.UsuarioId, ObterEmpresaIdOpcional(), "SenhaTrocada", "Outras sessões encerradas", enderecoIp, agora);
     }
 
     public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync()
@@ -242,7 +284,7 @@ public class AutenticacaoService : IAutenticacaoService
             var agora = DateTime.UtcNow;
             sessao.RevogadaEm = agora;
             await _sessaoRepository.AtualizarAsync(sessao);
-            await RegistrarEventoAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId, "SessaoRevogada", $"Sessão {sessaoId} encerrada", enderecoIp, agora);
+            await RegistrarEventoAsync(_usuarioLogado.UsuarioId, ObterEmpresaIdOpcional(), "SessaoRevogada", $"Sessão {sessaoId} encerrada", enderecoIp, agora);
         }
     }
 
@@ -250,8 +292,11 @@ public class AutenticacaoService : IAutenticacaoService
     {
         var agora = DateTime.UtcNow;
         await _sessaoRepository.RevogarSessoesDoUsuarioAsync(_usuarioLogado.UsuarioId, agora, sessaoIdParaManter: null);
-        await RegistrarEventoAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId, "LogoutTodasSessoes", "Todas as sessões encerradas", enderecoIp, agora);
+        await RegistrarEventoAsync(_usuarioLogado.UsuarioId, ObterEmpresaIdOpcional(), "LogoutTodasSessoes", "Todas as sessões encerradas", enderecoIp, agora);
     }
+
+    private long? ObterEmpresaIdOpcional() =>
+        _usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema ? null : _usuarioLogado.EmpresaId;
 
     private async Task VerificarLimitesDeTentativasAsync(string hashEmail, string enderecoIp, DateTime agora)
     {

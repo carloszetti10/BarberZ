@@ -38,10 +38,11 @@ public static class ConstantesAutenticacao
     }
 
     /// <summary>
-    /// Papéis iniciais previstos no MVP.
+    /// Papéis oficiais do sistema.
     /// </summary>
     public static class Papeis
     {
+        public const string AdmSistema = "AdmSistema";
         public const string Proprietario = "Proprietario";
         public const string Barbeiro = "Barbeiro";
     }
