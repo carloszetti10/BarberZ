@@ -1,0 +1,21 @@
+# Build e IDE (.NET / Visual Studio / VS Code)
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+logs/
+
+# Ambiente e segredos locais
+.env
+.env.*
+appsettings.Local.json
+
+# Node / Tailwind CLI
+node_modules/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

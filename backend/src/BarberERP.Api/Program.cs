@@ -1,0 +1,117 @@
+using BarberERP.Api.Compartilhado.Auditoria;
+using BarberERP.Api.Compartilhado.Autenticacao;
+using BarberERP.Api.Compartilhado.Contexto;
+using BarberERP.Api.Compartilhado.Excecoes;
+using BarberERP.Api.Compartilhado.Middlewares;
+using BarberERP.Api.Compartilhado.Persistencia;
+using BarberERP.Api.Modulos.Autenticacao.Repositories;
+using BarberERP.Api.Modulos.Autenticacao.Services;
+using BarberERP.Api.Modulos.Usuarios.Repositories;
+using BarberERP.Api.Modulos.Usuarios.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Context;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Serilog (console + arquivo diário)
+builder.Host.UseSerilog((contexto, config) =>
+{
+    config.ReadFrom.Configuration(contexto.Configuration)
+        .Enrich.FromLogContext()
+        .WriteTo.Console()
+        .WriteTo.File("logs/barber-erp-.log", rollingInterval: RollingInterval.Day);
+});
+
+// 2. Configurações e Contexto
+builder.Services.Configure<OpcoesAutenticacao>(
+    builder.Configuration.GetSection(OpcoesAutenticacao.SecaoConfiguracao));
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUsuarioLogado, UsuarioLogado>();
+builder.Services.AddScoped<IsolamentoEmpresaInterceptor>();
+builder.Services.AddScoped<AuditoriaInterceptor>();
+
+// 3. Banco de Dados (PostgreSQL + Interceptors de Isolamento e Auditoria)
+var stringConexao = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection não configurada.");
+
+builder.Services.AddDbContext<AppDbContext>((serviceProvider, opcoes) =>
+{
+    var isolamentoInterceptor = serviceProvider.GetRequiredService<IsolamentoEmpresaInterceptor>();
+    var auditoriaInterceptor = serviceProvider.GetRequiredService<AuditoriaInterceptor>();
+    opcoes.UseNpgsql(stringConexao)
+        .AddInterceptors(isolamentoInterceptor, auditoriaInterceptor);
+});
+
+// 4. Repositórios e Serviços dos Módulos
+builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IProvedorIdentidadeAutenticacao, ProvedorIdentidadeAutenticacao>();
+
+builder.Services.AddScoped<ISessaoRepository, SessaoRepository>();
+builder.Services.AddScoped<IRastroSegurancaRepository, RastroSegurancaRepository>();
+builder.Services.AddScoped<IAutenticacaoService, AutenticacaoService>();
+
+// 5. Autenticação por Cookie HttpOnly e Autorização
+builder.Services
+    .AddAuthentication(AutenticacaoCookieHandler.NomeEsquema)
+    .AddScheme<AuthenticationSchemeOptions, AutenticacaoCookieHandler>(
+        AutenticacaoCookieHandler.NomeEsquema, _ => { });
+
+builder.Services.AddAuthorization();
+
+// 6. CORS restrito ao frontend (necessário para enviar cookies com credentials: include)
+var origensPermitidas = builder.Configuration.GetSection("Cors:OrigensPermitidas").Get<string[]>() ?? [];
+builder.Services.AddCors(opcoes =>
+{
+    opcoes.AddDefaultPolicy(politica =>
+    {
+        politica.WithOrigins(origensPermitidas)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+// 7. Controllers, Tratador Global de Exceções e Swagger
+builder.Services.AddControllers();
+builder.Services.AddExceptionHandler<TratadorGlobalExcecoes>();
+builder.Services.AddProblemDetails();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseCors();
+app.UseMiddleware<ProtecaoCsrfMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Enriquece todos os logs do Serilog com EmpresaId, UsuarioId e CorrelationId da requisição.
+app.Use(async (contexto, proximo) =>
+{
+    var usuarioLogado = contexto.RequestServices.GetRequiredService<IUsuarioLogado>();
+    var empresaId = usuarioLogado.EstaAutenticado ? usuarioLogado.EmpresaId.ToString() : "-";
+    var usuarioId = usuarioLogado.EstaAutenticado ? usuarioLogado.UsuarioId.ToString() : "-";
+
+    using (LogContext.PushProperty("EmpresaId", empresaId))
+    using (LogContext.PushProperty("UsuarioId", usuarioId))
+    using (LogContext.PushProperty("CorrelationId", usuarioLogado.CorrelationId))
+    {
+        await proximo();
+    }
+});
+
+app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+app.Run();

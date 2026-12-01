@@ -1,0 +1,86 @@
+@page "/painel"
+@inject AutenticacaoApiService AutenticacaoApi
+@inject NavigationManager Navigation
+
+<PageTitle>Painel — Barber ERP</PageTitle>
+
+@if (_carregando)
+{
+    <div class="min-h-screen flex items-center justify-center bg-background dark:bg-dark-bg text-on-surface-variant dark:text-dark-muted">
+        <p class="font-body text-body-md">Validando sessão...</p>
+    </div>
+}
+else if (_usuario != null)
+{
+    <div class="min-h-screen bg-background dark:bg-dark-bg text-on-background dark:text-dark-text p-4 sm:p-gutter-lg transition-colors">
+        <div class="max-w-4xl mx-auto flex flex-col gap-gutter-lg">
+
+            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm">
+                <div class="flex items-center gap-gutter-sm">
+                    <div class="w-10 h-10 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">content_cut</span>
+                    </div>
+                    <div class="flex flex-col">
+                        <h1 class="font-headline text-title-lg text-on-surface dark:text-dark-text">@_usuario.NomeEmpresa</h1>
+                        <p class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">
+                            @_usuario.NomeUsuario · @_usuario.Papel
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <BotaoAlternarTema />
+                    <a href="/componentes/dialogos"
+                       class="px-3 py-2 rounded bg-surface-container-low dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border font-label text-label-md text-on-surface dark:text-dark-text">
+                        Diálogos UI
+                    </a>
+                    <button type="button"
+                            @onclick="() => _confirmarSaida = true"
+                            class="px-4 py-2 rounded bg-secondary text-on-secondary font-label text-label-md hover:opacity-90">
+                        Sair
+                    </button>
+                </div>
+            </header>
+
+            <section class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+                <h2 class="font-title text-title-lg text-on-surface dark:text-dark-text">Sessão autenticada com sucesso</h2>
+                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted">
+                    E-mail: @_usuario.Email · EmpresaId ativa: @_usuario.EmpresaId
+                </p>
+            </section>
+        </div>
+    </div>
+
+    <DialogoMensagem Aberto="@_confirmarSaida"
+                     Tipo="TipoDialogo.Confirmacao"
+                     Titulo="Encerrar sessão?"
+                     Mensagem="Você precisará entrar novamente com seu e-mail e senha neste dispositivo."
+                     TextoBotaoPrincipal="Sair"
+                     TextoBotaoCancelar="Cancelar"
+                     AoConfirmar="SairAsync"
+                     AoCancelar="() => _confirmarSaida = false" />
+}
+
+@code {
+    private UsuarioAutenticadoWeb? _usuario;
+    private bool _carregando = true;
+    private bool _confirmarSaida;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _usuario = await AutenticacaoApi.ObterUsuarioAtualAsync();
+        _carregando = false;
+
+        if (_usuario == null)
+        {
+            Navigation.NavigateTo("/login", replace: true);
+        }
+    }
+
+    private async Task SairAsync()
+    {
+        _confirmarSaida = false;
+        await AutenticacaoApi.SairAsync();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}

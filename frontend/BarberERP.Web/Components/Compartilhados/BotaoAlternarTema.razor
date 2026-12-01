@@ -1,0 +1,36 @@
+@*
+    COMPONENTE REUTILIZÁVEL: BotaoAlternarTema
+    Alterna entre Modo Claro e Modo Escuro em qualquer tela do Barber ERP, salvando a preferência no navegador.
+*@
+@inject IJSRuntime JS
+
+<button type="button"
+        aria-label="Alternar tema claro e escuro"
+        aria-pressed="@_modoEscuro"
+        @onclick="AlternarAsync"
+        class="inline-flex items-center gap-gutter-sm px-3 py-2 rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
+    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+        @(_modoEscuro ? "light_mode" : "dark_mode")
+    </span>
+    <span class="font-label text-label-md">
+        @(_modoEscuro ? "Modo claro" : "Modo escuro")
+    </span>
+</button>
+
+@code {
+    private bool _modoEscuro;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _modoEscuro = await JS.InvokeAsync<bool>("barberTema.inicializar");
+            StateHasChanged();
+        }
+    }
+
+    private async Task AlternarAsync()
+    {
+        _modoEscuro = await JS.InvokeAsync<bool>("barberTema.alternar");
+    }
+}

@@ -1,0 +1,48 @@
+@*
+    COMPONENTE REUTILIZÁVEL: PainelMarcaBarbearia
+    Painel esquerdo de marca do Barber ERP (com imagem clássica, gradiente escuro e proposta de valor).
+*@
+
+<section aria-label="Apresentação Barber ERP"
+         class="hidden lg:flex relative bg-sidebar text-on-sidebar flex-col justify-between p-gutter-xl overflow-hidden">
+
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrCAZaMYLEfjb_aASY084w3dVDp_W2Y7CdkTj9vyVS7siRDt9pdrwuzpzLUSjkjfQhZBz0o9gISu_kxS29dgCREBEoTtuwbgnShBlo_BFpi5QVIB3i_m5E-9pq3tC7ropcrSdDGSlI1Fs1YY_FDTYVFkx6bFsoiy8eLpvp6p-mWCuToeZT9RNIVqynTBPCBCZ1xr7gnG9tHSmR0OFku-GD0TtB00OnXMepREMZTDFBu4xMCHs3buaT_UrLF8"
+         alt="Interior clássico da barbearia com poltronas de couro marrom"
+         class="absolute inset-0 w-full h-full object-cover opacity-40" />
+
+    <div class="absolute inset-0 bg-gradient-to-t from-sidebar via-sidebar/75 to-sidebar/40" aria-hidden="true"></div>
+
+    <!-- Marca -->
+    <div class="relative z-10 flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">content_cut</span>
+        </div>
+        <div class="flex flex-col">
+            <span class="font-headline text-headline-md text-on-sidebar leading-none">Barber ERP</span>
+            <span class="font-body text-body-sm text-sidebar-muted">Gestão para Barbearias</span>
+        </div>
+    </div>
+
+    <!-- Proposta de valor -->
+    <div class="relative z-10 flex flex-col gap-gutter-md max-w-lg">
+        <h2 class="font-display text-display-lg text-on-sidebar text-balance">
+            Gestão precisa para barbearias clássicas.
+        </h2>
+
+        <p class="font-body text-body-lg text-on-sidebar/85 text-pretty max-w-prose">
+            Organize a agenda por profissional, acompanhe atendimentos em tempo real e fidelize seus clientes em um único painel.
+        </p>
+
+        <div class="pt-gutter-sm flex items-center gap-gutter-md border-t border-sidebar-hover">
+            <div class="flex flex-col">
+                <span class="font-title text-title-md text-on-sidebar tabular-nums">100%</span>
+                <span class="font-body text-body-sm text-sidebar-muted">Controle da agenda</span>
+            </div>
+            <div class="w-px h-8 bg-sidebar-hover" aria-hidden="true"></div>
+            <div class="flex flex-col">
+                <span class="font-title text-title-md text-on-sidebar">Multi-profissional</span>
+                <span class="font-body text-body-sm text-sidebar-muted">Comissões e horários</span>
+            </div>
+        </div>
+    </div>
+</section>

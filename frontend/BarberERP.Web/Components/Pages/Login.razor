@@ -1,0 +1,212 @@
+@page "/"
+@page "/login"
+@inject AutenticacaoApiService AutenticacaoApi
+@inject NavigationManager Navigation
+
+<PageTitle>Login — Barber ERP</PageTitle>
+
+<main class="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-background dark:bg-dark-bg text-on-background dark:text-dark-text transition-colors">
+
+    @* Painel esquerdo reutilizável (oculto em telas pequenas, visível no desktop) *@
+    <PainelMarcaBarbearia />
+
+    @* Painel direito responsivo do formulário de acesso *@
+    <section aria-label="Formulário de acesso"
+             class="relative flex flex-col items-center justify-center p-4 sm:p-gutter-lg lg:p-gutter-xl pb-16 sm:pb-24">
+
+        @* Botão reutilizável de alternar tema claro/escuro *@
+        <div class="w-full max-w-md flex justify-end mb-4 lg:absolute lg:top-6 lg:right-6 lg:w-auto lg:mb-0">
+            <BotaoAlternarTema />
+        </div>
+
+        @* Marca mobile *@
+        <div class="lg:hidden flex items-center gap-gutter-sm mb-gutter-lg">
+            <div class="w-10 h-10 rounded bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">content_cut</span>
+            </div>
+            <div class="flex flex-col">
+                <span class="font-headline text-headline-md text-on-surface dark:text-dark-text leading-none">Barber ERP</span>
+                <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">Gestão para Barbearias</span>
+            </div>
+        </div>
+
+        @* Card de Autenticação (Modo Claro e Modo Escuro) *@
+        <div class="w-full max-w-md bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md shadow-sm p-5 sm:p-gutter-xl flex flex-col gap-gutter-lg transition-colors">
+            <header class="flex flex-col gap-1">
+                <h1 class="font-headline text-2xl sm:text-headline-lg text-on-surface dark:text-dark-text">Acesse sua conta</h1>
+                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">
+                    Entre com seu e-mail e senha para abrir o painel da barbearia.
+                </p>
+            </header>
+
+            @if (_empresasDisponiveis.Count == 0)
+            {
+                <form class="flex flex-col gap-gutter-md" @onsubmit="EnviarLoginAsync" novalidate>
+                    <CampoFormulario Id="login-email"
+                                     Rotulo="E-mail"
+                                     Tipo="email"
+                                     Obrigatorio="true"
+                                     IconeEsquerda="mail"
+                                     Placeholder="camila@barbeariadompedro.com.br"
+                                     Autocomplete="email"
+                                     @bind-Valor="_email" />
+
+                    <CampoFormulario Id="login-password"
+                                     Rotulo="Senha"
+                                     Tipo="password"
+                                     Obrigatorio="true"
+                                     IconeEsquerda="lock"
+                                     Placeholder="••••••••"
+                                     Autocomplete="current-password"
+                                     TextoAcaoDireita="Esqueci minha senha"
+                                     AoClicarAcaoDireita="AbrirAvisoEsqueciSenha"
+                                     @bind-Valor="_senha" />
+
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox"
+                               @bind="_manterConectado"
+                               class="rounded border-outline dark:border-dark-border dark:bg-dark-card-alt text-primary focus:outline-none focus:ring-0 focus:ring-offset-0" />
+                        <span class="font-body text-body-md text-on-surface dark:text-dark-text">
+                            Manter conectado neste dispositivo
+                        </span>
+                    </label>
+
+                    <button type="submit"
+                            disabled="@_carregando"
+                            class="mt-1 w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] disabled:opacity-60 focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
+                        <span>@(_carregando ? "Entrando..." : "Entrar")</span>
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                    </button>
+                </form>
+            }
+            else
+            {
+                @* Seleção de barbearia quando o usuário possui mais de uma *@
+                <div class="flex flex-col gap-gutter-sm">
+                    <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted">
+                        Escolha em qual barbearia você deseja entrar agora:
+                    </p>
+
+                    @foreach (var empresa in _empresasDisponiveis)
+                    {
+                        <button type="button"
+                                disabled="@_carregando"
+                                @onclick="() => SelecionarEmpresaAsync(empresa.EmpresaId)"
+                                class="w-full px-4 py-3 rounded border border-outline-variant dark:border-dark-border bg-surface-container-low dark:bg-dark-card-alt hover:border-primary flex items-center justify-between text-left transition-colors">
+                            <span class="font-title text-title-md text-on-surface dark:text-dark-text">@empresa.NomeEmpresa</span>
+                            <span class="font-label text-label-md text-primary">@empresa.Papel</span>
+                        </button>
+                    }
+                </div>
+            }
+
+            <footer class="pt-gutter-md border-t border-outline-variant dark:border-dark-border text-center">
+                <p class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">
+                    Problemas para acessar? Solicite suporte ao administrador da unidade.
+                </p>
+            </footer>
+        </div>
+    </section>
+</main>
+
+@* Toast reutilizável *@
+<ToastMensagem Visivel="@_toastVisivel"
+               Mensagem="Acesso autorizado! Redirecionando para a Agenda..." />
+
+@* Diálogo reutilizável de aviso / erro *@
+<DialogoMensagem Aberto="@_dialogoAberto"
+                 Tipo="@_tipoDialogo"
+                 Titulo="@_tituloDialogo"
+                 Mensagem="@_mensagemDialogo"
+                 TextoBotaoPrincipal="OK"
+                 AoConfirmar="FecharDialogo" />
+
+@code {
+    private string _email = string.Empty;
+    private string _senha = string.Empty;
+    private bool _manterConectado = true;
+    private bool _carregando;
+    private bool _toastVisivel;
+    private List<EmpresaDisponivelWeb> _empresasDisponiveis = new();
+
+    private bool _dialogoAberto;
+    private TipoDialogo _tipoDialogo = TipoDialogo.Erro;
+    private string _tituloDialogo = string.Empty;
+    private string _mensagemDialogo = string.Empty;
+
+    private async Task EnviarLoginAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_senha))
+        {
+            MostrarDialogo(TipoDialogo.Aviso, "Campos obrigatórios", "Informe seu e-mail e sua senha para continuar.");
+            return;
+        }
+
+        await ExecutarLoginAsync(empresaId: null);
+    }
+
+    private async Task SelecionarEmpresaAsync(long empresaId)
+    {
+        await ExecutarLoginAsync(empresaId);
+    }
+
+    private async Task ExecutarLoginAsync(long? empresaId)
+    {
+        _carregando = true;
+        try
+        {
+            var (resposta, erro) = await AutenticacaoApi.EntrarAsync(new RequisicaoLoginWeb
+            {
+                Email = _email,
+                Senha = _senha,
+                EmpresaId = empresaId,
+                ManterConectado = _manterConectado
+            });
+
+            if (erro != null || resposta == null)
+            {
+                MostrarDialogo(
+                    TipoDialogo.Erro,
+                    "Não foi possível entrar",
+                    erro ?? "Verifique sua conexão ou os dados informados e tente novamente.");
+                return;
+            }
+
+            if (resposta.RequerSelecaoEmpresa)
+            {
+                _empresasDisponiveis = resposta.EmpresasDisponiveis;
+                return;
+            }
+
+            if (resposta.LoginConcluido)
+            {
+                _toastVisivel = true;
+                StateHasChanged();
+                await Task.Delay(700);
+                Navigation.NavigateTo("/painel");
+            }
+        }
+        finally
+        {
+            _carregando = false;
+        }
+    }
+
+    private void AbrirAvisoEsqueciSenha()
+    {
+        MostrarDialogo(
+            TipoDialogo.Aviso,
+            "Recuperação de acesso",
+            "Por segurança, solicite a redefinição de senha ao administrador da unidade.");
+    }
+
+    private void MostrarDialogo(TipoDialogo tipo, string titulo, string mensagem)
+    {
+        _tipoDialogo = tipo;
+        _tituloDialogo = titulo;
+        _mensagemDialogo = mensagem;
+        _dialogoAberto = true;
+    }
+
+    private void FecharDialogo() => _dialogoAberto = false;
+}
