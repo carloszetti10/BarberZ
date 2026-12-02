@@ -55,12 +55,12 @@
             <div class="grid grid-cols-2 gap-gutter-sm pt-2">
                 <button type="button"
                         @onclick="AoCancelar"
-                        class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-surface dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-lg hover:bg-surface-container-low dark:hover:bg-dark-border focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
+                        class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-surface dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-lg hover:bg-surface-container-low dark:hover:bg-dark-border focus-visible:outline-none focus-visible:ring-2 transition-colors">
                     <span>@TextoBotaoCancelar</span>
                 </button>
                 <button type="button"
                         @onclick="AoConfirmar"
-                        class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
+                        class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 transition-colors">
                     <span>@TextoBotaoPrincipal</span>
                 </button>
             </div>
@@ -70,7 +70,7 @@
             <div class="pt-2">
                 <button type="button"
                         @onclick="AoConfirmar"
-                        class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary text-on-secondary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus:outline-none focus-visible:ring-1 focus-visible:ring-secondary/50 transition-colors">
+                        class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary text-on-secondary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 transition-colors">
                     <span>@TextoBotaoPrincipal</span>
                 </button>
             </div>
@@ -80,7 +80,7 @@
             <div class="pt-2">
                 <button type="button"
                         @onclick="AoConfirmar"
-                        class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-sidebar dark:bg-primary text-on-sidebar dark:text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
+                        class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 transition-colors">
                     <span>@TextoBotaoPrincipal</span>
                 </button>
             </div>
@@ -90,7 +90,7 @@
     private string ObterClasseIcone()
     {
         if (Tipo == TipoDialogo.Confirmacao)
-            return "bg-primary-container dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border text-on-primary-container dark:text-primary";
+            return "bg-primary-container dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border text-on-primary-container dark:text-topbar-muted";
 
         if (Tipo == TipoDialogo.Erro)
             return "bg-cancelled-container text-on-cancelled-container";

@@ -1,0 +1,327 @@
+@*
+    COMPONENTE REUTILIZÁVEL: LayoutPainel
+    Estrutura das telas internas: barra superior azul + menu lateral claro + área de conteúdo.
+    - Celular/tablet: menu lateral abre como gaveta (botão "menu" na barra superior).
+    - Desktop (≥ 1024px): menu lateral fixo, podendo ser recolhido para somente ícones.
+    Ao clicar num item, dispara AoSelecionarItem. Se a tela não tratar, navega para /painel?modulo=chave.
+*@
+@inject AutenticacaoApiService AutenticacaoApi
+@inject NavigationManager Navigation
+
+<div class="min-h-screen flex flex-col bg-background dark:bg-dark-bg text-on-background dark:text-dark-text">
+
+    @* ===== Barra superior ===== *@
+    <header class="sticky top-0 z-30 h-12 bg-topbar text-on-topbar px-gutter-md lg:px-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+            <button type="button"
+                    aria-label="Abrir menu"
+                    @onclick="() => _menuMobileAberto = true"
+                    class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-on-topbar hover:bg-primary transition-colors">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+            </button>
+
+            <button type="button"
+                    aria-label="@(_recolhido ? "Expandir menu lateral" : "Recolher menu lateral")"
+                    aria-expanded="@(_recolhido ? "false" : "true")"
+                    @onclick="() => _recolhido = !_recolhido"
+                    class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded text-on-topbar hover:bg-primary transition-colors">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">@(_recolhido ? "menu" : "menu_open")</span>
+            </button>
+
+            <button type="button"
+                    @onclick='() => SelecionarAsync("inicio")'
+                    class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[22px] text-on-topbar" aria-hidden="true">content_cut</span>
+                <span class="font-title text-title-lg text-on-topbar leading-none truncate">Barber ERP</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+            <button type="button"
+                    aria-label="Ajuda"
+                    title="Ajuda"
+                    @onclick='() => SelecionarAsync("ajuda")'
+                    class="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full text-topbar-muted hover:text-on-topbar hover:bg-primary transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+            </button>
+
+            <button type="button"
+                    aria-label="Notificações"
+                    title="Notificações"
+                    @onclick='() => SelecionarAsync("notificacoes")'
+                    class="relative inline-flex items-center justify-center w-8 h-8 rounded-full text-topbar-muted hover:text-on-topbar hover:bg-primary transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+                <span role="status" aria-label="Novas notificações" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
+            </button>
+
+            <BotaoAlternarTema Compacto="true" />
+
+            @* Avatar com menu da conta *@
+            <div class="relative">
+                <button type="button"
+                        aria-label="Menu da conta"
+                        aria-expanded="@(_menuContaAberto ? "true" : "false")"
+                        @onclick="() => _menuContaAberto = !_menuContaAberto"
+                        class="w-8 h-8 rounded-full bg-primary text-on-primary border border-topbar-muted flex items-center justify-center shrink-0">
+                    <span class="font-label text-label-md">@Iniciais</span>
+                </button>
+
+                @if (_menuContaAberto)
+                {
+                    <div class="fixed inset-0 z-40" aria-hidden="true" @onclick="() => _menuContaAberto = false"></div>
+                    <div role="menu"
+                         class="absolute right-0 top-11 z-50 w-72 bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md shadow-lg overflow-hidden">
+                        <div class="p-gutter-md flex items-center gap-gutter-sm border-b border-outline-variant dark:border-dark-border">
+                            <div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+                                <span class="font-label text-label-md">@Iniciais</span>
+                            </div>
+                            <div class="flex flex-col min-w-0">
+                                <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@Usuario.NomeUsuario</span>
+                                <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">@Usuario.Email</span>
+                                <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">@Usuario.NomeEmpresa · @Usuario.Papel</span>
+                            </div>
+                        </div>
+                        <button type="button"
+                                role="menuitem"
+                                @onclick="SolicitarSaida"
+                                class="w-full flex items-center gap-gutter-sm px-gutter-md py-3 text-left text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt transition-colors">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                            <span class="font-label text-label-lg">Sair do sistema</span>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </header>
+
+    @* ===== Corpo: menu lateral + conteúdo ===== *@
+    <div class="flex-1 flex min-w-0">
+
+        @if (_menuMobileAberto)
+        {
+            <div class="fixed inset-0 z-30 bg-topbar/50 lg:hidden" aria-hidden="true" @onclick="() => _menuMobileAberto = false"></div>
+        }
+
+        <aside aria-label="Menu lateral"
+               class="fixed inset-y-0 left-0 z-40 shrink-0 bg-sidebar dark:bg-dark-card border-r border-outline-variant dark:border-dark-border flex flex-col justify-between overflow-y-auto transform transition-all lg:translate-x-0 lg:sticky lg:top-12 lg:bottom-auto lg:z-20 lg:h-sidebar w-64 @(_recolhido ? "lg:w-16" : "") @(_menuMobileAberto ? "translate-x-0 shadow-xl" : "-translate-x-full")">
+
+            <div class="flex flex-col p-gutter-md gap-gutter-md @(_recolhido ? "lg:p-2" : "")">
+
+                @* Conta / barbearia *@
+                <button type="button"
+                        title="@Usuario.NomeEmpresa"
+                        @onclick="() => _menuContaAberto = !_menuContaAberto"
+                        class="w-full flex items-center justify-between gap-gutter-sm px-2 py-2 rounded hover:bg-sidebar-hover dark:hover:bg-dark-card-alt text-left transition-colors @(_recolhido ? "lg:justify-center lg:px-0" : "")">
+                    <span class="flex items-center gap-gutter-sm min-w-0">
+                        <span class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+                            <span class="font-label text-label-md">@Iniciais</span>
+                        </span>
+                        <span class="flex flex-col min-w-0 @ClasseRotulo">
+                            <span class="font-title text-title-sm text-on-sidebar dark:text-dark-text truncate">@Usuario.NomeUsuario</span>
+                            <span class="font-body text-body-sm text-sidebar-muted dark:text-dark-muted truncate">@Usuario.NomeEmpresa</span>
+                        </span>
+                    </span>
+                    <span class="material-symbols-outlined text-[18px] text-sidebar-muted dark:text-dark-muted @ClasseRotulo" aria-hidden="true">expand_more</span>
+                </button>
+
+                <nav aria-label="Menu principal" class="flex flex-col gap-1">
+                    @for (var i = 0; i < GruposMenu.Length; i++)
+                    {
+                        @if (i > 0)
+                        {
+                            <div class="my-2 border-t border-outline-variant dark:border-dark-border"></div>
+                        }
+
+                        @foreach (var item in GruposMenu[i])
+                        {
+                            var ativo = ItemAtivo == item.Chave;
+                            <button type="button"
+                                    title="@item.Titulo"
+                                    aria-current="@(ativo ? "page" : null)"
+                                    @onclick="() => SelecionarAsync(item.Chave)"
+                                    class="@ClasseItem(ativo)">
+                                <span class="material-symbols-outlined text-[18px] @(ativo ? "icone-preenchido" : "")" aria-hidden="true">@item.Icone</span>
+                                <span class="@(item.Destaque ? "font-label text-label-lg" : "font-body text-body-md") truncate @ClasseRotulo">@item.Titulo</span>
+                            </button>
+                        }
+                    }
+
+                    @* Configurações com submenu *@
+                    <button type="button"
+                            title="Configurações"
+                            aria-expanded="@(_submenuConfigAberto ? "true" : "false")"
+                            @onclick="AlternarSubmenuConfig"
+                            class="@ClasseItem(ItemAtivo.StartsWith("config-"))">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                        <span class="flex-1 font-body text-body-md truncate @ClasseRotulo">Configurações</span>
+                        <span class="material-symbols-outlined text-[18px] @ClasseRotulo" aria-hidden="true">@(_submenuConfigAberto ? "expand_less" : "expand_more")</span>
+                    </button>
+
+                    @if (_submenuConfigAberto && !_recolhido)
+                    {
+                        <div class="flex flex-col gap-1 pl-8">
+                            @foreach (var sub in SubmenuConfig)
+                            {
+                                var ativo = ItemAtivo == sub.Chave;
+                                <button type="button"
+                                        title="@sub.Titulo"
+                                        aria-current="@(ativo ? "page" : null)"
+                                        @onclick="() => SelecionarAsync(sub.Chave)"
+                                        class="@ClasseItem(ativo)">
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">@sub.Icone</span>
+                                    <span class="font-body text-body-md truncate">@sub.Titulo</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </nav>
+            </div>
+
+            <div class="p-gutter-md border-t border-outline-variant dark:border-dark-border lg:hidden">
+                <button type="button"
+                        @onclick="() => _menuMobileAberto = false"
+                        class="w-full min-h-[44px] py-2 rounded bg-surface dark:bg-dark-card-alt border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-md">
+                    Fechar menu
+                </button>
+            </div>
+        </aside>
+
+        @* ===== Conteúdo ===== *@
+        <main class="flex-1 min-w-0 p-gutter-md sm:p-gutter-lg lg:p-gutter-xl pb-24">
+            <div class="max-w-6xl mx-auto w-full flex flex-col gap-gutter-lg">
+                @ChildContent
+            </div>
+        </main>
+    </div>
+</div>
+
+<DialogoMensagem Aberto="@_confirmarSaida"
+                 Tipo="TipoDialogo.Confirmacao"
+                 Titulo="Encerrar sessão?"
+                 Mensagem="Você precisará entrar novamente com seu e-mail e senha neste dispositivo."
+                 TextoBotaoPrincipal="Sair"
+                 TextoBotaoCancelar="Cancelar"
+                 AoConfirmar="SairAsync"
+                 AoCancelar="() => _confirmarSaida = false" />
+
+@code {
+    [Parameter, EditorRequired] public UsuarioAutenticadoWeb Usuario { get; set; } = default!;
+    [Parameter] public string ItemAtivo { get; set; } = "inicio";
+    [Parameter] public EventCallback<string> AoSelecionarItem { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _menuMobileAberto;
+    private bool _recolhido;
+    private bool _submenuConfigAberto;
+    private bool _menuContaAberto;
+    private bool _confirmarSaida;
+
+    private sealed record ItemMenu(string Chave, string Titulo, string Icone, bool Destaque = false);
+
+    private static readonly ItemMenu[][] GruposMenu =
+    [
+        [
+            new("inicio", "Início", "home", true),
+            new("agenda", "Agenda", "calendar_month", true)
+        ],
+        [
+            new("novo-agendamento", "Novo agendamento", "add_circle"),
+            new("horarios-semana", "Horários da semana", "date_range"),
+            new("clientes", "Clientes", "group"),
+            new("profissionais", "Profissionais", "badge"),
+            new("servicos", "Serviços e combos", "content_cut")
+        ],
+        [
+            new("financeiro", "Financeiro e Caixa", "account_balance_wallet"),
+            new("relatorios", "Relatórios", "bar_chart")
+        ]
+    ];
+
+    private static readonly ItemMenu[] SubmenuConfig =
+    [
+        new("config-usuarios", "Usuários", "manage_accounts"),
+        new("config-permissoes", "Permissões", "admin_panel_settings"),
+        new("config-empresa", "Empresa", "storefront")
+    ];
+
+    protected override void OnParametersSet()
+    {
+        if (ItemAtivo.StartsWith("config-"))
+            _submenuConfigAberto = true;
+    }
+
+    // No desktop recolhido, os rótulos somem e ficam só os ícones (no celular a gaveta é sempre completa).
+    private string ClasseRotulo => _recolhido ? "lg:hidden" : string.Empty;
+
+    private string ClasseItem(bool ativo)
+    {
+        var baseClasse = "w-full flex items-center gap-gutter-sm px-3 py-2 min-h-[44px] rounded text-left transition-colors";
+        if (_recolhido)
+            baseClasse += " lg:justify-center lg:px-0";
+
+        return ativo
+            ? $"{baseClasse} bg-primary-container dark:bg-dark-card-alt text-on-primary-container dark:text-dark-text"
+            : $"{baseClasse} text-sidebar-muted dark:text-dark-muted hover:bg-sidebar-hover dark:hover:bg-dark-card-alt hover:text-on-sidebar dark:hover:text-dark-text";
+    }
+
+    private string Iniciais
+    {
+        get
+        {
+            var nome = Usuario?.NomeUsuario;
+            if (string.IsNullOrWhiteSpace(nome))
+                return "BE";
+
+            var partes = nome.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (partes.Length == 1)
+                return partes[0][..Math.Min(2, partes[0].Length)].ToUpperInvariant();
+
+            return $"{partes[0][0]}{partes[^1][0]}".ToUpperInvariant();
+        }
+    }
+
+    private void AlternarSubmenuConfig()
+    {
+        // Com o menu recolhido, expande o menu para mostrar o submenu.
+        if (_recolhido)
+        {
+            _recolhido = false;
+            _submenuConfigAberto = true;
+            return;
+        }
+
+        _submenuConfigAberto = !_submenuConfigAberto;
+    }
+
+    private async Task SelecionarAsync(string chave)
+    {
+        _menuMobileAberto = false;
+        _menuContaAberto = false;
+
+        if (AoSelecionarItem.HasDelegate)
+        {
+            await AoSelecionarItem.InvokeAsync(chave);
+            return;
+        }
+
+        if (chave == "inicio")
+            Navigation.NavigateTo("/painel");
+        else if (chave == "config-permissoes")
+            Navigation.NavigateTo("/permissoes");
+        else
+            Navigation.NavigateTo($"/painel?modulo={Uri.EscapeDataString(chave)}");
+    }
+
+    private void SolicitarSaida()
+    {
+        _menuContaAberto = false;
+        _confirmarSaida = true;
+    }
+
+    private async Task SairAsync()
+    {
+        _confirmarSaida = false;
+        await AutenticacaoApi.SairAsync();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}

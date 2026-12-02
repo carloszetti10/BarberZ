@@ -1,23 +1,36 @@
 @*
     COMPONENTE REUTILIZÁVEL: BotaoAlternarTema
-    Alterna entre Modo Claro e Modo Escuro em qualquer tela do Barber ERP, salvando a preferência no navegador.
+    Alterna entre Modo Claro e Modo Escuro, salvando a preferência no navegador.
+    Compacto="true" exibe apenas o ícone, no estilo da barra superior azul.
 *@
 @inject IJSRuntime JS
 
-<button type="button"
-        aria-label="Alternar tema claro e escuro"
-        aria-pressed="@_modoEscuro"
-        @onclick="AlternarAsync"
-        class="inline-flex items-center gap-gutter-sm px-3 py-2 rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors">
-    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
-        @(_modoEscuro ? "light_mode" : "dark_mode")
-    </span>
-    <span class="font-label text-label-md">
-        @(_modoEscuro ? "Modo claro" : "Modo escuro")
-    </span>
-</button>
+@if (Compacto)
+{
+    <button type="button"
+            aria-label="Alternar tema claro e escuro"
+            title="@(_modoEscuro ? "Modo claro" : "Modo escuro")"
+            aria-pressed="@(_modoEscuro ? "true" : "false")"
+            @onclick="AlternarAsync"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-full text-topbar-muted hover:text-on-topbar hover:bg-primary transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">@(_modoEscuro ? "light_mode" : "dark_mode")</span>
+    </button>
+}
+else
+{
+    <button type="button"
+            aria-label="Alternar tema claro e escuro"
+            aria-pressed="@(_modoEscuro ? "true" : "false")"
+            @onclick="AlternarAsync"
+            class="inline-flex items-center gap-gutter-sm px-3 py-2 rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt focus-visible:outline-none focus-visible:ring-2 transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">@(_modoEscuro ? "light_mode" : "dark_mode")</span>
+        <span class="font-label text-label-md">@(_modoEscuro ? "Modo claro" : "Modo escuro")</span>
+    </button>
+}
 
 @code {
+    [Parameter] public bool Compacto { get; set; }
+
     private bool _modoEscuro;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

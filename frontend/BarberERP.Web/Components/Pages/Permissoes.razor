@@ -15,12 +15,7 @@
 }
 else if (_usuarioLogado != null)
 {
-    <div class="min-h-screen bg-background dark:bg-dark-bg text-on-background dark:text-dark-text p-4 sm:p-gutter-lg transition-colors">
-        <div class="max-w-4xl mx-auto flex flex-col gap-gutter-lg">
-
-            <CabecalhoPainel NomeEmpresa="@_usuarioLogado.NomeEmpresa"
-                             NomeUsuario="@_usuarioLogado.NomeUsuario"
-                             Papel="@_usuarioLogado.Papel" />
+    <LayoutPainel Usuario="_usuarioLogado" ItemAtivo="config-permissoes">
 
             <!-- Abas: Permissões do Grupo vs Exceções Individuais -->
             <div class="flex flex-wrap gap-2">
@@ -119,8 +114,7 @@ else if (_usuarioLogado != null)
                     </div>
                 </section>
             }
-        </div>
-    </div>
+    </LayoutPainel>
 
     <DialogoMensagem Aberto="@_dialogoAberto"
                      Tipo="@_tipoDialogo"
