@@ -1,0 +1,118 @@
+@*
+    MÓDULO SERVIÇOS: ModalServicos
+    Card central responsivo para cadastrar e gerenciar serviços e combos da barbearia.
+*@
+
+<ModalCentral Aberto="@Aberto"
+              Titulo="Serviços e Combos"
+              Subtitulo="Gerencie o catálogo de cortes, barba, durações e preços."
+              Icone="content_cut"
+              AoFechar="AoFechar">
+
+    <div class="flex flex-wrap gap-2">
+        <button type="button"
+                @onclick="() => _abaCadastro = false"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(!_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Catálogo (@_servicos.Count)
+        </button>
+        <button type="button"
+                @onclick="() => _abaCadastro = true"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Novo Serviço
+        </button>
+    </div>
+
+    @if (_abaCadastro)
+    {
+        <form class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" @onsubmit="CadastrarServico" novalidate>
+            <CampoFormulario Id="srv-nome"
+                             Rotulo="Nome do serviço"
+                             Obrigatorio="true"
+                             IconeEsquerda="content_cut"
+                             Placeholder="Corte Degradê"
+                             @bind-Valor="_nome" />
+
+            <CampoFormulario Id="srv-duracao"
+                             Rotulo="Duração (minutos)"
+                             Tipo="number"
+                             Obrigatorio="true"
+                             IconeEsquerda="schedule"
+                             Placeholder="40"
+                             @bind-Valor="_duracao" />
+
+            <CampoFormulario Id="srv-preco"
+                             Rotulo="Preço (R$)"
+                             Obrigatorio="true"
+                             IconeEsquerda="payments"
+                             Placeholder="60,00"
+                             @bind-Valor="_preco" />
+
+            <div class="sm:col-span-2 flex flex-col sm:flex-row justify-end gap-2 pt-2">
+                <button type="button"
+                        @onclick="() => _abaCadastro = false"
+                        class="min-h-[44px] px-4 py-2 rounded border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-md">
+                    Voltar para catálogo
+                </button>
+                <button type="submit"
+                        class="min-h-[44px] px-5 py-2 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                    Salvar Serviço
+                </button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="divide-y divide-outline-variant dark:divide-dark-border border border-outline-variant dark:border-dark-border rounded-md overflow-hidden">
+            @foreach (var srv in _servicos)
+            {
+                <div class="p-3 bg-surface-container-low dark:bg-dark-card-alt flex items-center justify-between gap-2">
+                    <div class="flex flex-col min-w-0">
+                        <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@srv.Nome</span>
+                        <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted">@srv.DuracaoMin min</span>
+                    </div>
+
+                    <span class="font-mono text-mono-sm text-on-surface dark:text-dark-text bg-surface-container dark:bg-dark-card px-2.5 py-1 rounded shrink-0">
+                        R$ @srv.Preco
+                    </span>
+                </div>
+            }
+        </div>
+    }
+</ModalCentral>
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public EventCallback<string> AoNotificar { get; set; }
+
+    private bool _abaCadastro;
+    private string _nome = string.Empty;
+    private string _duracao = "30";
+    private string _preco = string.Empty;
+
+    private readonly List<ItemServicoTela> _servicos =
+    [
+        new("Combo Executivo", "50", "95,00"),
+        new("Corte Social", "30", "55,00"),
+        new("Corte + Barba", "45", "85,00")
+    ];
+
+    private async Task CadastrarServico()
+    {
+        if (string.IsNullOrWhiteSpace(_nome) || string.IsNullOrWhiteSpace(_preco))
+        {
+            await AoNotificar.InvokeAsync("Informe nome e preço do serviço.");
+            return;
+        }
+
+        var duracaoLimpa = string.IsNullOrWhiteSpace(_duracao) ? "30" : _duracao.Trim();
+        _servicos.Insert(0, new ItemServicoTela(_nome.Trim(), duracaoLimpa, _preco.Trim()));
+        _nome = string.Empty;
+        _duracao = "30";
+        _preco = string.Empty;
+        _abaCadastro = false;
+        await AoNotificar.InvokeAsync("Serviço adicionado na tela!");
+    }
+
+    private sealed record ItemServicoTela(string Nome, string DuracaoMin, string Preco);
+}

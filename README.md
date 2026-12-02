@@ -30,3 +30,4 @@ BarberZ/
 ## Módulo Inicial em Construção
 
 - [Documentação do Módulo de Autenticação](backend/src/BarberERP.Api/Modulos/Autenticacao/docs/autenticacao.md)
+- [Banco de Dados, PostgreSQL e Migrations](backend/src/BarberERP.Api/Compartilhado/docs/banco-de-dados-e-migrations.md)

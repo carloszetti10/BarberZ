@@ -28,10 +28,15 @@ public class SessaoRepository : ISessaoRepository
             .FirstOrDefaultAsync(s => s.Id == sessaoId);
     }
 
-    public async Task<List<Sessao>> ListarSessoesAtivasDoUsuarioAsync(long usuarioId, DateTime dataReferenciaUtc)
+    public async Task<List<Sessao>> ListarSessoesAtivasDoUsuarioAsync(
+        long usuarioId,
+        DateTime dataReferenciaUtc,
+        bool ehAdmSistema = false)
     {
         return await _context.Sessoes
-            .Where(s => s.UsuarioId == usuarioId && s.RevogadaEm == null && s.ExpiraEm > dataReferenciaUtc)
+            .Where(s => (ehAdmSistema ? s.AdministradorSistemaId == usuarioId : s.UsuarioId == usuarioId)
+                        && s.RevogadaEm == null
+                        && s.ExpiraEm > dataReferenciaUtc)
             .OrderByDescending(s => s.UltimoAcessoEm)
             .ToListAsync();
     }
@@ -48,10 +53,15 @@ public class SessaoRepository : ISessaoRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task RevogarSessoesDoUsuarioAsync(long usuarioId, DateTime dataRevogacaoUtc, long? sessaoIdParaManter = null)
+    public async Task RevogarSessoesDoUsuarioAsync(
+        long usuarioId,
+        DateTime dataRevogacaoUtc,
+        long? sessaoIdParaManter = null,
+        bool ehAdmSistema = false)
     {
         var sessoesAtivas = await _context.Sessoes
-            .Where(s => s.UsuarioId == usuarioId && s.RevogadaEm == null)
+            .Where(s => (ehAdmSistema ? s.AdministradorSistemaId == usuarioId : s.UsuarioId == usuarioId)
+                        && s.RevogadaEm == null)
             .ToListAsync();
 
         foreach (var sessao in sessoesAtivas)

@@ -7,11 +7,11 @@ namespace BarberERP.Api.Modulos.Autenticacao.Services;
 public interface IProvedorIdentidadeAutenticacao
 {
     Task<UsuarioCredenciaisDto?> BuscarUsuarioPorEmailAsync(string email);
-    Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId);
+    Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId, bool ehAdmSistema = false);
     Task<List<VinculoBarbeariaDto>> ListarBarbeariasAtivasDoUsuarioAsync(long usuarioId);
     Task<VinculoBarbeariaDto?> ValidarAcessoSessaoAsync(long usuarioId, long empresaId);
     Task<bool> ValidarAdmSistemaAtivoAsync(long usuarioId);
-    Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha);
+    Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha, bool ehAdmSistema = false);
 }
 
 /// <summary>

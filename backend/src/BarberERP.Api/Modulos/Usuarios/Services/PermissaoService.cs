@@ -29,6 +29,7 @@ public class PermissaoService : IPermissaoService
 
     public async Task<List<PermissaoSistemaDto>> ListarCatalogoAsync()
     {
+        await ExigirAlgumaPermissaoAsync("permissoes.gerenciar", "usuarios.gerenciar");
         await GarantirCatalogoNoBancoAsync();
         var lista = await _permissaoRepository.ListarTodasPermissoesAsync();
 
@@ -43,6 +44,8 @@ public class PermissaoService : IPermissaoService
 
     public async Task<List<GrupoPermissaoDto>> ListarGruposDaEmpresaAsync()
     {
+        await ExigirAlgumaPermissaoAsync("permissoes.gerenciar", "usuarios.gerenciar");
+
         var empresaId = _usuarioLogado.EmpresaId;
         await GarantirCatalogoNoBancoAsync();
         await GarantirGruposPadraoAsync(empresaId);
@@ -71,6 +74,8 @@ public class PermissaoService : IPermissaoService
         var grupo = await _permissaoRepository.ObterGrupoPorIdAsync(grupoId, _usuarioLogado.EmpresaId);
         if (grupo == null)
             throw AplicacaoExcecao.NaoEncontrado("Grupo de permissões não encontrado.");
+
+        await ValidarPermissoesExistentesAsync(dto.PermissaoIds);
 
         await _permissaoRepository.AtualizarPermissoesDoGrupoAsync(grupo.Id, dto.PermissaoIds);
     }
@@ -120,6 +125,8 @@ public class PermissaoService : IPermissaoService
             .Select(e => (e.PermissaoId, e.Permitido!.Value))
             .ToList();
 
+        await ValidarPermissoesExistentesAsync(excecoesParaSalvar.Select(e => e.PermissaoId));
+
         await _permissaoRepository.SalvarExcecoesDoUsuarioAsync(vinculo.Id, excecoesParaSalvar);
     }
 
@@ -127,6 +134,9 @@ public class PermissaoService : IPermissaoService
     {
         if (_usuarioLogado.Papel == ConstantesAutenticacao.Papeis.Proprietario)
             return true;
+
+        if (_usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema)
+            return false;
 
         var vinculo = await _usuarioRepository.ObterVinculoAtivoAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId);
         if (vinculo == null)
@@ -156,6 +166,30 @@ public class PermissaoService : IPermissaoService
         var permitido = await UsuarioAtualTemPermissaoAsync(codigoPermissao);
         if (!permitido)
             throw new AplicacaoExcecao("Você não tem permissão para executar esta operação.", StatusCodes.Status403Forbidden);
+    }
+
+    private async Task ExigirAlgumaPermissaoAsync(params string[] codigosPermissao)
+    {
+        foreach (var codigo in codigosPermissao)
+        {
+            if (await UsuarioAtualTemPermissaoAsync(codigo))
+                return;
+        }
+
+        throw new AplicacaoExcecao("Você não tem permissão para executar esta operação.", StatusCodes.Status403Forbidden);
+    }
+
+    private async Task ValidarPermissoesExistentesAsync(IEnumerable<long> permissaoIds)
+    {
+        var idsDistintos = permissaoIds.Distinct().ToList();
+        if (idsDistintos.Count == 0)
+            return;
+
+        var catalogo = await _permissaoRepository.ListarTodasPermissoesAsync();
+        var idsValidos = catalogo.Select(p => p.Id).ToHashSet();
+
+        if (idsDistintos.Any(id => !idsValidos.Contains(id)))
+            throw AplicacaoExcecao.DadoInvalido("Uma ou mais permissões informadas são inválidas.");
     }
 
     private async Task GarantirCatalogoNoBancoAsync()

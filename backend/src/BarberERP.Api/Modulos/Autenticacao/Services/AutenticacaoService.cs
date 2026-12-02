@@ -74,7 +74,7 @@ public class AutenticacaoService : IAutenticacaoService
         await RegistrarTentativaAsync(hashEmail, enderecoIp, sucesso: true, motivoFalha: null, agora);
 
         // 3. Se for AdmSistema (administrador da plataforma), cria sessão global sem exigir barbearia vinculada.
-        if (usuario.EhAdmSistema && dadosLogin.EmpresaId == null)
+        if (usuario.EhAdmSistema)
         {
             return await CriarSessaoLoginAsync(
                 usuario,
@@ -196,7 +196,8 @@ public class AutenticacaoService : IAutenticacaoService
 
     public async Task<UsuarioAutenticadoDto> ObterUsuarioAtualAsync()
     {
-        var usuario = await _identidade.BuscarUsuarioPorIdAsync(_usuarioLogado.UsuarioId);
+        var ehAdmSistema = EhAdmSistemaAtual();
+        var usuario = await _identidade.BuscarUsuarioPorIdAsync(_usuarioLogado.UsuarioId, ehAdmSistema);
         if (usuario == null)
             throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado.");
 
@@ -227,7 +228,8 @@ public class AutenticacaoService : IAutenticacaoService
 
         ValidarForcaSenha(dadosTrocaSenha.NovaSenha);
 
-        var usuario = await _identidade.BuscarUsuarioPorIdAsync(_usuarioLogado.UsuarioId);
+        var ehAdmSistema = EhAdmSistemaAtual();
+        var usuario = await _identidade.BuscarUsuarioPorIdAsync(_usuarioLogado.UsuarioId, ehAdmSistema);
         if (usuario == null)
             throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado.");
 
@@ -235,18 +237,18 @@ public class AutenticacaoService : IAutenticacaoService
             throw AplicacaoExcecao.DadoInvalido("A senha atual está incorreta.");
 
         var novoHash = _passwordHasher.HashPassword(new object(), dadosTrocaSenha.NovaSenha);
-        await _identidade.AtualizarHashSenhaAsync(usuario.UsuarioId, novoHash);
+        await _identidade.AtualizarHashSenhaAsync(usuario.UsuarioId, novoHash, ehAdmSistema);
 
         // Por segurança, encerra todas as outras sessões ativas e mantém apenas a atual.
         var agora = DateTime.UtcNow;
-        await _sessaoRepository.RevogarSessoesDoUsuarioAsync(usuario.UsuarioId, agora, _usuarioLogado.SessaoId);
+        await _sessaoRepository.RevogarSessoesDoUsuarioAsync(usuario.UsuarioId, agora, _usuarioLogado.SessaoId, ehAdmSistema);
         await RegistrarEventoAsync(usuario.UsuarioId, ObterEmpresaIdOpcional(), "SenhaTrocada", "Outras sessões encerradas", enderecoIp, agora);
     }
 
     public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync()
     {
         var agora = DateTime.UtcNow;
-        var sessoes = await _sessaoRepository.ListarSessoesAtivasDoUsuarioAsync(_usuarioLogado.UsuarioId, agora);
+        var sessoes = await _sessaoRepository.ListarSessoesAtivasDoUsuarioAsync(_usuarioLogado.UsuarioId, agora, EhAdmSistemaAtual());
 
         var resultado = new List<SessaoAtivaDto>();
 
@@ -274,12 +276,15 @@ public class AutenticacaoService : IAutenticacaoService
     public async Task EncerrarSessaoAsync(long sessaoId, string enderecoIp)
     {
         var sessao = await _sessaoRepository.ObterPorIdAsync(sessaoId);
+        var donoSessao = sessao != null && (EhAdmSistemaAtual()
+            ? sessao.AdministradorSistemaId == _usuarioLogado.UsuarioId
+            : sessao.UsuarioId == _usuarioLogado.UsuarioId);
 
         // Garante que um usuário nunca consiga encerrar a sessão de outro usuário.
-        if (sessao == null || sessao.UsuarioId != _usuarioLogado.UsuarioId)
+        if (!donoSessao)
             throw AplicacaoExcecao.NaoEncontrado("Sessão não encontrada.");
 
-        if (sessao.RevogadaEm == null)
+        if (sessao!.RevogadaEm == null)
         {
             var agora = DateTime.UtcNow;
             sessao.RevogadaEm = agora;
@@ -291,12 +296,15 @@ public class AutenticacaoService : IAutenticacaoService
     public async Task EncerrarTodasSessoesAsync(string enderecoIp)
     {
         var agora = DateTime.UtcNow;
-        await _sessaoRepository.RevogarSessoesDoUsuarioAsync(_usuarioLogado.UsuarioId, agora, sessaoIdParaManter: null);
+        await _sessaoRepository.RevogarSessoesDoUsuarioAsync(_usuarioLogado.UsuarioId, agora, sessaoIdParaManter: null, EhAdmSistemaAtual());
         await RegistrarEventoAsync(_usuarioLogado.UsuarioId, ObterEmpresaIdOpcional(), "LogoutTodasSessoes", "Todas as sessões encerradas", enderecoIp, agora);
     }
 
+    private bool EhAdmSistemaAtual() =>
+        _usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema;
+
     private long? ObterEmpresaIdOpcional() =>
-        _usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema ? null : _usuarioLogado.EmpresaId;
+        EhAdmSistemaAtual() ? null : _usuarioLogado.EmpresaId;
 
     private async Task VerificarLimitesDeTentativasAsync(string hashEmail, string enderecoIp, DateTime agora)
     {

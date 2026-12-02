@@ -1,0 +1,130 @@
+@*
+    MÓDULO CLIENTES: ModalClientes
+    Card central responsivo para cadastrar e gerenciar clientes sem sair do Dashboard.
+*@
+
+<ModalCentral Aberto="@Aberto"
+              Titulo="Clientes"
+              Subtitulo="Cadastre novos clientes e consulte os contatos da barbearia."
+              Icone="group"
+              AoFechar="AoFechar">
+
+    <div class="flex flex-wrap gap-2">
+        <button type="button"
+                @onclick="() => _abaCadastro = false"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(!_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Gerenciar (@_clientes.Count)
+        </button>
+        <button type="button"
+                @onclick="() => _abaCadastro = true"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Novo Cliente
+        </button>
+    </div>
+
+    @if (_abaCadastro)
+    {
+        <form class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" @onsubmit="CadastrarCliente" novalidate>
+            <CampoFormulario Id="cli-nome"
+                             Rotulo="Nome do cliente"
+                             Obrigatorio="true"
+                             IconeEsquerda="person"
+                             Placeholder="Diego Martins"
+                             @bind-Valor="_nome" />
+
+            <CampoFormulario Id="cli-tel"
+                             Rotulo="WhatsApp / Telefone"
+                             Obrigatorio="true"
+                             IconeEsquerda="call"
+                             Placeholder="(11) 99999-0000"
+                             @bind-Valor="_telefone" />
+
+            <CampoFormulario Id="cli-obs"
+                             Rotulo="Preferência de corte"
+                             IconeEsquerda="content_cut"
+                             Placeholder="Ex.: Degradê navalhado na 1"
+                             @bind-Valor="_observacao" />
+
+            <div class="sm:col-span-2 flex flex-col sm:flex-row justify-end gap-2 pt-2">
+                <button type="button"
+                        @onclick="() => _abaCadastro = false"
+                        class="min-h-[44px] px-4 py-2 rounded border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-md">
+                    Voltar para lista
+                </button>
+                <button type="submit"
+                        class="min-h-[44px] px-5 py-2 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                    Salvar Cliente
+                </button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <CampoFormulario Id="cli-busca"
+                         Rotulo="Buscar cliente"
+                         IconeEsquerda="search"
+                         Placeholder="Nome ou telefone..."
+                         @bind-Valor="_busca" />
+
+        <div class="divide-y divide-outline-variant dark:divide-dark-border border border-outline-variant dark:border-dark-border rounded-md overflow-hidden">
+            @foreach (var cliente in ClientesFiltrados)
+            {
+                <div class="p-3 bg-surface-container-low dark:bg-dark-card-alt flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex flex-col min-w-0">
+                        <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@cliente.Nome</span>
+                        <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">
+                            @cliente.Telefone · @cliente.Observacao
+                        </span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</ModalCentral>
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public EventCallback<string> AoNotificar { get; set; }
+
+    private bool _abaCadastro;
+    private string _busca = string.Empty;
+    private string _nome = string.Empty;
+    private string _telefone = string.Empty;
+    private string _observacao = string.Empty;
+
+    private readonly List<ItemClienteTela> _clientes =
+    [
+        new("Diego Martins", "(11) 99123-4567", "Combo Executivo"),
+        new("Leonardo Dias", "(11) 99456-7890", "Corte Social"),
+        new("Caio Ribeiro", "(11) 99789-1234", "Corte + Barba")
+    ];
+
+    private IEnumerable<ItemClienteTela> ClientesFiltrados => string.IsNullOrWhiteSpace(_busca)
+        ? _clientes
+        : _clientes.Where(c =>
+            c.Nome.Contains(_busca.Trim(), StringComparison.OrdinalIgnoreCase)
+            || c.Telefone.Contains(_busca.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private async Task CadastrarCliente()
+    {
+        if (string.IsNullOrWhiteSpace(_nome) || string.IsNullOrWhiteSpace(_telefone))
+        {
+            await AoNotificar.InvokeAsync("Informe nome e telefone do cliente.");
+            return;
+        }
+
+        _clientes.Insert(0, new ItemClienteTela(
+            _nome.Trim(),
+            _telefone.Trim(),
+            string.IsNullOrWhiteSpace(_observacao) ? "Sem observações" : _observacao.Trim()));
+
+        _nome = string.Empty;
+        _telefone = string.Empty;
+        _observacao = string.Empty;
+        _abaCadastro = false;
+        await AoNotificar.InvokeAsync("Cliente cadastrado na tela!");
+    }
+
+    private sealed record ItemClienteTela(string Nome, string Telefone, string Observacao);
+}

@@ -1,0 +1,154 @@
+@*
+    MÓDULO USUÁRIOS: ModalUsuarios
+    Card central responsivo para cadastrar novo usuário e gerenciar os usuários da barbearia.
+*@
+
+<ModalCentral Aberto="@Aberto"
+              Titulo="Configuração de Usuários"
+              Subtitulo="Cadastre novos acessos ou gerencie os usuários da unidade."
+              Icone="manage_accounts"
+              AoFechar="AoFechar">
+
+    @* Abas simples para alternar entre lista e cadastro no celular e desktop *@
+    <div class="flex flex-wrap gap-2">
+        <button type="button"
+                @onclick="() => _abaCadastro = false"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(!_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Gerenciar (@_usuarios.Count)
+        </button>
+        <button type="button"
+                @onclick="() => _abaCadastro = true"
+                class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaCadastro ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+            Cadastrar Usuário
+        </button>
+    </div>
+
+    @if (_abaCadastro)
+    {
+        <form class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" @onsubmit="CadastrarUsuario" novalidate>
+            <CampoFormulario Id="modal-usr-nome"
+                             Rotulo="Nome completo"
+                             Obrigatorio="true"
+                             IconeEsquerda="person"
+                             Placeholder="João da Silva"
+                             @bind-Valor="_nome" />
+
+            <CampoFormulario Id="modal-usr-email"
+                             Rotulo="E-mail"
+                             Tipo="email"
+                             Obrigatorio="true"
+                             IconeEsquerda="mail"
+                             Placeholder="joao@barbearia.com.br"
+                             @bind-Valor="_email" />
+
+            <CampoFormulario Id="modal-usr-telefone"
+                             Rotulo="Telefone"
+                             IconeEsquerda="call"
+                             Placeholder="(11) 99999-9999"
+                             @bind-Valor="_telefone" />
+
+            <CampoSelecao Id="modal-usr-grupo"
+                          Rotulo="Grupo de acesso"
+                          @bind-Valor="_grupo">
+                <option value="Proprietario">Proprietário</option>
+                <option value="Barbeiro">Barbeiro</option>
+            </CampoSelecao>
+
+            <div class="sm:col-span-2 flex flex-col sm:flex-row justify-end gap-2 pt-2">
+                <button type="button"
+                        @onclick="() => _abaCadastro = false"
+                        class="min-h-[44px] px-4 py-2 rounded border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text font-label text-label-md">
+                    Voltar para lista
+                </button>
+                <button type="submit"
+                        class="min-h-[44px] px-5 py-2 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                    Salvar Usuário
+                </button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <CampoFormulario Id="modal-usr-busca"
+                         Rotulo="Buscar usuário"
+                         IconeEsquerda="search"
+                         Placeholder="Digite nome ou e-mail..."
+                         @bind-Valor="_busca" />
+
+        <div class="divide-y divide-outline-variant dark:divide-dark-border border border-outline-variant dark:border-dark-border rounded-md overflow-hidden">
+            @foreach (var usuario in UsuariosFiltrados)
+            {
+                <div class="p-3 bg-surface-container-low dark:bg-dark-card-alt flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex flex-col min-w-0">
+                        <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@usuario.Nome</span>
+                        <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">
+                            @usuario.Email · @usuario.Grupo
+                        </span>
+                    </div>
+
+                    <button type="button"
+                            @onclick="() => AlternarStatus(usuario)"
+                            class="min-h-[44px] px-3 py-1.5 rounded-full font-label text-label-sm shrink-0 @(usuario.Ativo ? "bg-confirmed-container text-on-confirmed-container" : "bg-cancelled-container text-on-cancelled-container")">
+                        @(usuario.Ativo ? "Ativo · Toque p/ inativar" : "Inativo · Toque p/ ativar")
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</ModalCentral>
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public EventCallback<string> AoNotificar { get; set; }
+
+    private bool _abaCadastro;
+    private string _busca = string.Empty;
+    private string _nome = string.Empty;
+    private string _email = string.Empty;
+    private string _telefone = string.Empty;
+    private string _grupo = "Barbeiro";
+
+    private readonly List<ItemUsuarioTela> _usuarios =
+    [
+        new("Camila Duarte", "camila@barbeariadompedro.com.br", "Proprietario", true),
+        new("Rafael Costa", "rafael@barbeariadompedro.com.br", "Barbeiro", true),
+        new("Lucas Almeida", "lucas@barbeariadompedro.com.br", "Barbeiro", true)
+    ];
+
+    private IEnumerable<ItemUsuarioTela> UsuariosFiltrados => string.IsNullOrWhiteSpace(_busca)
+        ? _usuarios
+        : _usuarios.Where(u =>
+            u.Nome.Contains(_busca.Trim(), StringComparison.OrdinalIgnoreCase)
+            || u.Email.Contains(_busca.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private async Task CadastrarUsuario()
+    {
+        if (string.IsNullOrWhiteSpace(_nome) || string.IsNullOrWhiteSpace(_email))
+        {
+            await AoNotificar.InvokeAsync("Informe nome e e-mail do usuário.");
+            return;
+        }
+
+        _usuarios.Insert(0, new ItemUsuarioTela(_nome.Trim(), _email.Trim(), _grupo, true));
+        _nome = string.Empty;
+        _email = string.Empty;
+        _telefone = string.Empty;
+        _abaCadastro = false;
+        await AoNotificar.InvokeAsync("Usuário adicionado na tela!");
+    }
+
+    private async Task AlternarStatus(ItemUsuarioTela usuario)
+    {
+        usuario.Ativo = !usuario.Ativo;
+        await AoNotificar.InvokeAsync($"Usuário {usuario.Nome} marcado como {(usuario.Ativo ? "ativo" : "inativo")}.");
+    }
+
+    private sealed class ItemUsuarioTela(string nome, string email, string grupo, bool ativo)
+    {
+        public string Nome { get; } = nome;
+        public string Email { get; } = email;
+        public string Grupo { get; } = grupo;
+        public bool Ativo { get; set; } = ativo;
+    }
+}

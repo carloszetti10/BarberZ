@@ -20,7 +20,7 @@ public interface ISessaoRepository
     /// <summary>
     /// Lista todas as sessões ativas (não revogadas e não expiradas) de um usuário.
     /// </summary>
-    Task<List<Sessao>> ListarSessoesAtivasDoUsuarioAsync(long usuarioId, DateTime dataReferenciaUtc);
+    Task<List<Sessao>> ListarSessoesAtivasDoUsuarioAsync(long usuarioId, DateTime dataReferenciaUtc, bool ehAdmSistema = false);
 
     /// <summary>
     /// Adiciona uma nova sessão no banco de dados.
@@ -35,5 +35,5 @@ public interface ISessaoRepository
     /// <summary>
     /// Revoga todas as sessões ativas de um usuário, podendo manter a sessão atual se informado.
     /// </summary>
-    Task RevogarSessoesDoUsuarioAsync(long usuarioId, DateTime dataRevogacaoUtc, long? sessaoIdParaManter = null);
+    Task RevogarSessoesDoUsuarioAsync(long usuarioId, DateTime dataRevogacaoUtc, long? sessaoIdParaManter = null, bool ehAdmSistema = false);
 }

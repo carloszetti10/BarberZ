@@ -27,6 +27,8 @@
   --confirmed: #3F8F5B;
   --pending-container: #FFEEDD;
   --on-pending-container: #643F00;
+  --confirmed-container: #EBF7EE;
+  --on-confirmed-container: #00391B;
   --cancelled-container: #FFEDEC;
   --on-cancelled-container: #630C1C;
 }
@@ -105,8 +107,13 @@ input:focus, select:focus, textarea:focus {
 .border-sidebar-hover { border-color: var(--sidebar-hover); }
 .bg-sidebar-hover { background-color: var(--sidebar-hover); }
 .bg-confirmed { background-color: var(--confirmed); }
+.bg-confirmed-container { background-color: var(--confirmed-container); }
+.text-on-confirmed-container { color: var(--on-confirmed-container); }
+.bg-pending { background-color: var(--pending); }
 .bg-pending-container { background-color: var(--pending-container); }
 .text-on-pending-container { color: var(--on-pending-container); }
+.bg-surface-container { background-color: var(--surface-container); }
+.bg-sidebar\/60 { background-color: rgba(28, 28, 30, 0.60); }
 .bg-cancelled-container { background-color: var(--cancelled-container); }
 .text-on-cancelled-container { color: var(--on-cancelled-container); }
 .text-white { color: #FFFFFF; }
@@ -253,19 +260,67 @@ input:focus, select:focus, textarea:focus {
 
 @media (min-width: 768px) {
   .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {
   .lg\:flex { display: flex; }
   .lg\:hidden { display: none; }
+  .lg\:sticky { position: sticky; }
+  .lg\:top-0 { top: 0px; }
+  .lg\:translate-x-0 { transform: translateX(0px); }
   .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lg\:grid-cols-\[1\.4fr_1fr\] { grid-template-columns: 1.4fr 1fr; }
+  .lg\:p-gutter-lg { padding: 24px; }
   .lg\:p-gutter-xl { padding: 32px; }
+  .lg\:px-gutter-lg { padding-left: 24px; padding-right: 24px; }
   .lg\:absolute { position: absolute; }
   .lg\:top-6 { top: 24px; }
   .lg\:right-6 { right: 24px; }
   .lg\:w-auto { width: auto; }
   .lg\:mb-0 { margin-bottom: 0; }
 }
+
+/* Utilitários extras do Dashboard, Sidebar e Modais */
+.font-mono { font-family: 'Source Code Pro', monospace; }
+.text-mono-sm { font-size: 12px; line-height: 16px; font-weight: 500; }
+.w-60 { width: 15rem; }
+.w-11 { width: 2.75rem; }
+.h-11 { height: 2.75rem; }
+.w-2 { width: 0.5rem; }
+.h-2 { height: 0.5rem; }
+.w-1\.5 { width: 0.375rem; }
+.h-1\.5 { height: 0.375rem; }
+.min-w-0 { min-width: 0px; }
+.max-w-2xl { max-width: 42rem; }
+.max-h-\[90vh\] { max-height: 90vh; }
+.min-h-\[44px\] { min-height: 44px; }
+.overflow-y-auto { overflow-y: auto; }
+.overflow-hidden { overflow: hidden; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.object-cover { object-fit: cover; }
+.sticky { position: sticky; }
+.top-0 { top: 0px; }
+.top-1\.5 { top: 0.375rem; }
+.right-1\.5 { right: 0.375rem; }
+.z-20 { z-index: 20; }
+.z-30 { z-index: 30; }
+.z-40 { z-index: 40; }
+.transform { transform: translateX(0); }
+.-translate-x-full { transform: translateX(-100%); }
+.transition-transform { transition-property: transform; transition-duration: 220ms; transition-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+.divide-y > :not([hidden]) ~ :not([hidden]) { border-top-width: 1px; border-top-style: solid; }
+.divide-outline-variant > :not([hidden]) ~ :not([hidden]) { border-color: var(--outline-variant); }
+.dark .dark\:divide-dark-border > :not([hidden]) ~ :not([hidden]) { border-color: var(--dark-border); }
+.group:hover .group-hover\:text-primary { color: var(--primary); }
+.hover\:underline:hover { text-decoration: underline; }
+.hover\:bg-surface-container-low:hover { background-color: var(--surface-container-low); }
+.hover\:bg-sidebar-hover:hover { background-color: var(--sidebar-hover); }
+.hover\:text-on-sidebar:hover { color: var(--on-sidebar); }
+.pl-8 { padding-left: 2rem; }
+.py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+.pb-24 { padding-bottom: 6rem; }
 
 @media (min-width: 1280px) {
   .xl\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

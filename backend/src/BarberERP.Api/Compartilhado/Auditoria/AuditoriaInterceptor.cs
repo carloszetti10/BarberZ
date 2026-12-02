@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Compartilhado.Contexto;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -184,7 +185,9 @@ public class AuditoriaInterceptor : SaveChangesInterceptor
         if (propEmpresa?.CurrentValue is long empresaId)
             return empresaId;
 
-        return _usuarioLogado.EstaAutenticado ? _usuarioLogado.EmpresaId : 0;
+        return _usuarioLogado.EstaAutenticado && _usuarioLogado.Papel != ConstantesAutenticacao.Papeis.AdmSistema
+            ? _usuarioLogado.EmpresaId
+            : 0;
     }
 
     private static string ObterNomeAcao(EntityState estado)

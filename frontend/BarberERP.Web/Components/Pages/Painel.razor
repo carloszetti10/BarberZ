@@ -1,8 +1,13 @@
+@*
+    TELA INICIAL (DASHBOARD): /painel
+    Segue o layout do protótipo HTML com menu lateral responsivo, resumo do dia,
+    acesso rápido, próximos atendimentos, equipe e cards centrais para cadastros.
+*@
 @page "/painel"
 @inject AutenticacaoApiService AutenticacaoApi
 @inject NavigationManager Navigation
 
-<PageTitle>Painel — Barber ERP</PageTitle>
+<PageTitle>Início (Dashboard) — Barber ERP</PageTitle>
 
 @if (_carregando)
 {
@@ -12,37 +17,350 @@
 }
 else if (_usuario != null)
 {
-    <div class="min-h-screen bg-background dark:bg-dark-bg text-on-background dark:text-dark-text p-4 sm:p-gutter-lg transition-colors">
-        <div class="max-w-4xl mx-auto flex flex-col gap-gutter-lg">
+    <div class="min-h-screen flex bg-background dark:bg-dark-bg text-on-background dark:text-dark-text transition-colors">
 
-            <CabecalhoPainel NomeEmpresa="@_usuario.NomeEmpresa"
-                             NomeUsuario="@_usuario.NomeUsuario"
-                             Papel="@_usuario.Papel" />
+        @* Menu lateral responsivo com submenu de Configurações (Usuários e Empresa) *@
+        <MenuLateralPainel NomeEmpresa="@_usuario.NomeEmpresa"
+                           NomeUsuario="@_usuario.NomeUsuario"
+                           Papel="@_usuario.Papel"
+                           ItemAtivo="@_menuAtivo"
+                           MenuMobileAberto="@_menuMobileAberto"
+                           AoSelecionarItem="AoSelecionarMenuAsync"
+                           AoFecharMenuMobile="() => _menuMobileAberto = false"
+                           AoSolicitarSaida="() => _confirmarSaida = true" />
 
-            <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
-                <a href="/usuarios"
-                   class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border hover:border-primary rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm transition-colors">
-                    <span class="font-title text-title-lg text-on-surface dark:text-dark-text">Usuários da Barbearia</span>
-                    <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted">
-                        Cadastre proprietários e barbeiros já vinculados ao grupo de permissões.
-                    </p>
-                </a>
+        @* Coluna principal do workspace *@
+        <div class="flex-1 flex flex-col min-w-0">
 
-                <a href="/permissoes"
-                   class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border hover:border-primary rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm transition-colors">
-                    <span class="font-title text-title-lg text-on-surface dark:text-dark-text">Gerenciar Permissões</span>
-                    <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted">
-                        Personalize as permissões dos grupos e defina exceções individuais por profissional.
-                    </p>
-                </a>
-            </section>
+            @* Barra superior fixa *@
+            <header class="sticky top-0 z-20 bg-surface dark:bg-dark-card border-b border-outline-variant dark:border-dark-border px-gutter-md lg:px-gutter-lg py-3 flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                    <button type="button"
+                            aria-label="Abrir menu"
+                            @onclick="() => _menuMobileAberto = true"
+                            class="lg:hidden inline-flex items-center justify-center w-9 h-9 min-h-[44px] rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt shrink-0">
+                        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+                    </button>
+
+                    <div class="flex items-baseline gap-gutter-sm min-w-0">
+                        <h1 class="font-headline text-headline-lg text-on-surface dark:text-dark-text">Início</h1>
+                        <span class="hidden sm:inline font-body text-body-sm text-on-surface-variant dark:text-dark-muted">
+                            @_dataHojeFormatada
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                    <BotaoAlternarTema />
+
+                    <button type="button"
+                            aria-label="Notificações"
+                            @onclick='() => ExibirToastAsync("Nenhuma nova notificação no momento.")'
+                            class="relative inline-flex items-center justify-center w-9 h-9 min-h-[44px] rounded bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text hover:bg-surface-container-low dark:hover:bg-dark-card-alt transition-colors">
+                        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+                        <span role="status" aria-label="Novas notificações" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
+                    </button>
+
+                    <button type="button"
+                            @onclick='() => ExibirToastAsync("Abrindo Novo Agendamento...")'
+                            class="shrink-0 inline-flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-3 sm:px-gutter-md py-2 min-h-[44px] rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90 active:scale-[0.99] transition-colors">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                        <span class="sm:hidden">Agendar</span>
+                        <span class="hidden sm:inline">Novo agendamento</span>
+                    </button>
+                </div>
+            </header>
+
+            @* Conteúdo principal do Dashboard *@
+            <main class="flex-1 p-gutter-md lg:p-gutter-lg pb-24 flex flex-col gap-gutter-lg">
+
+                @* Resumo do dia (3 KPIs) *@
+                <section aria-label="Resumo do dia" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+                    <article class="h-full bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-label text-label-md text-on-surface-variant dark:text-dark-muted">Agendamentos de hoje</span>
+                            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">calendar_today</span>
+                        </div>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <span class="font-headline text-headline-lg text-on-surface dark:text-dark-text tabular-nums">19</span>
+                            <span class="px-2 py-0.5 rounded-full bg-confirmed-container text-on-confirmed-container font-label text-label-sm tabular-nums">+3 vs. ontem</span>
+                        </div>
+                    </article>
+
+                    <article class="h-full bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-label text-label-md text-on-surface-variant dark:text-dark-muted">Faturamento do dia</span>
+                            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">payments</span>
+                        </div>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <span class="font-headline text-headline-lg text-on-surface dark:text-dark-text tabular-nums">R$ 1.485,00</span>
+                            <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted tabular-nums">12 comandas</span>
+                        </div>
+                    </article>
+
+                    <article class="h-full bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-label text-label-md text-on-surface-variant dark:text-dark-muted">Clientes novos na semana</span>
+                            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">person_add</span>
+                        </div>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <span class="font-headline text-headline-lg text-on-surface dark:text-dark-text tabular-nums">8</span>
+                            <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted tabular-nums">3 retornos</span>
+                        </div>
+                    </article>
+                </section>
+
+                @* Acesso rápido (6 atalhos) *@
+                <section aria-label="Menu rápido" class="flex flex-col gap-gutter-md">
+                    <div class="flex flex-col gap-1">
+                        <h2 class="font-headline text-headline-md text-on-surface dark:text-dark-text">Acesso rápido</h2>
+                        <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted">Atalhos diretos para as rotinas principais da barbearia</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
+                        <button type="button"
+                                @onclick='() => ExibirToastAsync("Abrindo Agenda do dia...")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_month</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Agendas</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Grade diária e semanal por barbeiro com confirmação rápida.</p>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                @onclick='() => ExibirToastAsync("Abrindo Lançar horários da semana...")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">date_range</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Lançar horários da semana</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Configure escalas, turnos de atendimento e folgas da equipe.</p>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                @onclick='() => ExibirToastAsync("Abrindo Financeiro e Caixa...")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">account_balance_wallet</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Financeiro e Caixa</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Fechamento de comandas, recebimentos e repasse de comissões.</p>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                @onclick='() => ExibirToastAsync("Abrindo Novo agendamento...")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add_circle</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Novo agendamento</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Cadastre um horário ou novo cliente no balcão em segundos.</p>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                @onclick='() => AoSelecionarMenuAsync("clientes")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">group</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Clientes</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Base de clientes, histórico de cortes e preferências.</p>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                @onclick='() => AoSelecionarMenuAsync("servicos")'
+                                class="h-full text-left bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md p-gutter-lg shadow-sm hover:border-primary transition-colors flex flex-col justify-between gap-gutter-md group">
+                            <div class="w-full flex items-start justify-between gap-3">
+                                <div class="w-11 h-11 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">content_cut</span>
+                                </div>
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant dark:text-dark-muted group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <h3 class="font-title text-title-lg text-on-surface dark:text-dark-text">Serviços e Combos</h3>
+                                <p class="font-body text-body-md text-on-surface-variant dark:text-dark-muted text-pretty">Catálogo de cortes, barba, durações e tabela de preços.</p>
+                            </div>
+                        </button>
+                    </div>
+                </section>
+
+                @* Acompanhamento operacional: Próximos atendimentos + Equipe hoje *@
+                <section aria-label="Acompanhamento operacional" class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-gutter-md items-start">
+
+                    <div class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md shadow-sm overflow-hidden">
+                        <header class="px-gutter-lg py-gutter-md border-b border-outline-variant dark:border-dark-border flex items-center justify-between gap-2">
+                            <h2 class="font-title text-title-lg text-on-surface dark:text-dark-text">Próximos atendimentos</h2>
+                            <button type="button"
+                                    @onclick='() => ExibirToastAsync("Abrindo Agenda completa...")'
+                                    class="font-label text-label-md text-on-primary-container dark:text-primary hover:underline shrink-0">
+                                Ver agenda
+                            </button>
+                        </header>
+
+                        <div class="divide-y divide-outline-variant dark:divide-dark-border">
+                            @foreach (var item in _proximosAtendimentos)
+                            {
+                                <div class="px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-sm">
+                                    <div class="flex items-center gap-gutter-md min-w-0">
+                                        <span class="font-mono text-mono-sm text-on-surface dark:text-dark-text bg-surface-container dark:bg-dark-card-alt px-2 py-1 rounded tabular-nums shrink-0">
+                                            @item.Horario
+                                        </span>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@item.Cliente</span>
+                                            <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">@item.Descricao</span>
+                                        </div>
+                                    </div>
+
+                                    @if (item.Confirmado)
+                                    {
+                                        <span role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-confirmed-container text-on-confirmed-container font-label text-label-sm shrink-0">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-confirmed" aria-hidden="true"></span>
+                                            <span>Confirmado</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-pending-container text-on-pending-container font-label text-label-sm shrink-0">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-pending" aria-hidden="true"></span>
+                                            <span>Pendente</span>
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="bg-surface dark:bg-dark-card border border-outline-variant dark:border-dark-border rounded-md shadow-sm overflow-hidden">
+                        <header class="px-gutter-lg py-gutter-md border-b border-outline-variant dark:border-dark-border flex items-center justify-between gap-2">
+                            <h2 class="font-title text-title-lg text-on-surface dark:text-dark-text">Equipe hoje</h2>
+                            <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted tabular-nums">4 ativos</span>
+                        </header>
+
+                        <div class="divide-y divide-outline-variant dark:divide-dark-border">
+                            @foreach (var membro in _equipeHoje)
+                            {
+                                <div class="px-gutter-lg py-3 flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 font-label text-label-md">
+                                            @membro.Iniciais
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="font-title text-title-sm text-on-surface dark:text-dark-text truncate">@membro.Nome</span>
+                                            <span class="font-body text-body-sm text-on-surface-variant dark:text-dark-muted truncate">@membro.Especialidade</span>
+                                        </div>
+                                    </div>
+
+                                    @if (membro.Status == "Disponível")
+                                    {
+                                        <span class="px-2.5 py-0.5 rounded-full bg-confirmed-container text-on-confirmed-container font-label text-label-sm shrink-0">Disponível</span>
+                                    }
+                                    else if (membro.Status == "Em atendimento")
+                                    {
+                                        <span class="px-2.5 py-0.5 rounded-full bg-pending-container text-on-pending-container font-label text-label-sm shrink-0">Em atendimento</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-label text-label-sm text-on-surface-variant dark:text-dark-muted shrink-0">@membro.Status</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </section>
+            </main>
         </div>
     </div>
+
+    @* Cards centrais dos módulos (abertos sem trocar de página) *@
+    <ModalClientes Aberto='@(_modalAberto == "clientes")'
+                   AoFechar="FecharModal"
+                   AoNotificar="ExibirToastAsync" />
+
+    <ModalProfissionais Aberto='@(_modalAberto == "profissionais")'
+                        AoFechar="FecharModal"
+                        AoNotificar="ExibirToastAsync" />
+
+    <ModalServicos Aberto='@(_modalAberto == "servicos")'
+                   AoFechar="FecharModal"
+                   AoNotificar="ExibirToastAsync" />
+
+    <ModalUsuarios Aberto='@(_modalAberto == "config-usuarios")'
+                   AoFechar="FecharModal"
+                   AoNotificar="ExibirToastAsync" />
+
+    <ModalEmpresas Aberto='@(_modalAberto == "config-empresa")'
+                   EhMaster='@(_usuario.Papel == "AdmSistema")'
+                   NomeEmpresaInicial="@_usuario.NomeEmpresa"
+                   AoFechar="FecharModal"
+                   AoNotificar="ExibirToastAsync" />
+
+    <ToastMensagem Visivel="@_toastVisivel" Mensagem="@_toastMensagem" />
+
+    <DialogoMensagem Aberto="@_confirmarSaida"
+                     Tipo="TipoDialogo.Confirmacao"
+                     Titulo="Encerrar sessão?"
+                     Mensagem="Você precisará entrar novamente com seu e-mail e senha neste dispositivo."
+                     TextoBotaoPrincipal="Sair"
+                     TextoBotaoCancelar="Cancelar"
+                     AoConfirmar="SairAsync"
+                     AoCancelar="() => _confirmarSaida = false" />
 }
 
 @code {
     private UsuarioAutenticadoWeb? _usuario;
     private bool _carregando = true;
+    private bool _menuMobileAberto;
+    private bool _confirmarSaida;
+    private string _menuAtivo = "dashboard";
+    private string? _modalAberto;
+
+    private bool _toastVisivel;
+    private string _toastMensagem = string.Empty;
+    private CancellationTokenSource? _toastCts;
+
+    private readonly string _dataHojeFormatada = DateTime.Now.ToString("dddd, d 'de' MMMM", new System.Globalization.CultureInfo("pt-BR"));
+
+    private readonly List<AtendimentoResumo> _proximosAtendimentos =
+    [
+        new("14:00", "Diego Martins", "Combo Executivo · Rafael Costa", false),
+        new("14:30", "Leonardo Dias", "Corte Social · Mateus Silva", true),
+        new("15:00", "Caio Ribeiro", "Corte + Barba · Lucas Almeida", true),
+        new("16:00", "Henrique Souza", "Corte Social · Rafael Costa", true)
+    ];
+
+    private readonly List<MembroEquipeResumo> _equipeHoje =
+    [
+        new("RC", "Rafael Costa", "Degradê & Navalha", "Disponível"),
+        new("LA", "Lucas Almeida", "Tesoura & Barba", "Disponível"),
+        new("MS", "Mateus Silva", "Barba Terapia", "Em atendimento"),
+        new("TR", "Thiago Rocha", "Corte Clássico", "Intervalo")
+    ];
 
     protected override async Task OnInitializedAsync()
     {
@@ -54,4 +372,63 @@ else if (_usuario != null)
             Navigation.NavigateTo("/login", replace: true);
         }
     }
+
+    private async Task AoSelecionarMenuAsync(string chave)
+    {
+        _menuAtivo = chave;
+
+        if (chave == "dashboard")
+        {
+            _modalAberto = null;
+            return;
+        }
+
+        if (chave == "agenda")
+        {
+            _modalAberto = null;
+            await ExibirToastAsync("Módulo de Agenda será conectado na próxima etapa.");
+            return;
+        }
+
+        // Clientes, Profissionais, Serviços, Usuários e Empresa abrem card central na mesma tela.
+        _modalAberto = chave;
+    }
+
+    private void FecharModal()
+    {
+        _modalAberto = null;
+        _menuAtivo = "dashboard";
+    }
+
+    private async Task ExibirToastAsync(string mensagem)
+    {
+        _toastCts?.Cancel();
+        _toastCts = new CancellationTokenSource();
+        var token = _toastCts.Token;
+
+        _toastMensagem = mensagem;
+        _toastVisivel = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(2500, token);
+            _toastVisivel = false;
+            StateHasChanged();
+        }
+        catch (TaskCanceledException)
+        {
+            // Novo toast substituiu o anterior.
+        }
+    }
+
+    private async Task SairAsync()
+    {
+        _confirmarSaida = false;
+        await AutenticacaoApi.SairAsync();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+
+    private sealed record AtendimentoResumo(string Horario, string Cliente, string Descricao, bool Confirmado);
+    private sealed record MembroEquipeResumo(string Iniciais, string Nome, string Especialidade, string Status);
 }

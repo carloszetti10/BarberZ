@@ -111,3 +111,4 @@ erDiagram
 - **Autenticação:** [autenticacao.md](../backend/src/BarberERP.Api/Modulos/Autenticacao/docs/autenticacao.md)
 - **Usuários e Permissões:** [usuarios.md](../backend/src/BarberERP.Api/Modulos/Usuarios/docs/usuarios.md)
 - **Empresas:** [empresas.md](../backend/src/BarberERP.Api/Modulos/Empresas/docs/empresas.md)
+- **Banco de Dados e Migrations:** [banco-de-dados-e-migrations.md](../backend/src/BarberERP.Api/Compartilhado/docs/banco-de-dados-e-migrations.md)

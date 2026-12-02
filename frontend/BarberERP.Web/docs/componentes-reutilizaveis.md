@@ -96,4 +96,5 @@ Exibe o painel institucional escuro com dourado latão (`#C9A24D`), fonte serifa
 ## 5. Rotas Disponíveis
 
 - `/` e `/login`: Tela de Autenticação (`Login.razor`), integrada ao endpoint `POST /api/autenticacao/login` (incluindo seleção de barbearia quando o usuário possui mais de uma).
+- `/painel`: Tela inicial (Dashboard) com menu lateral responsivo e cards centrais dos módulos (ver [dashboard-e-modais.md](dashboard-e-modais.md)).
 - `/componentes/dialogos`: Catálogo interativo para testar visualmente os diálogos de Confirmação, Aviso e Erro (`CatalogoDialogos.razor`).

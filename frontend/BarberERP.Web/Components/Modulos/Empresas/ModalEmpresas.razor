@@ -1,0 +1,155 @@
+@*
+    MÓDULO EMPRESAS: ModalEmpresas
+    Card central responsivo para editar a barbearia atual.
+    A aba de cadastrar nova empresa aparece APENAS para o usuário Master (AdmSistema).
+*@
+
+<ModalCentral Aberto="@Aberto"
+              Titulo="Configuração da Empresa"
+              Subtitulo="@(EhMaster ? "Gerencie a unidade ou cadastre uma nova barbearia." : "Atualize os dados da sua barbearia.")"
+              Icone="storefront"
+              AoFechar="AoFechar">
+
+    @* Cadastro de nova empresa é exclusivo do usuário Master (AdmSistema) *@
+    @if (EhMaster)
+    {
+        <div class="flex flex-wrap gap-2">
+            <button type="button"
+                    @onclick="() => _abaCadastrar = false"
+                    class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(!_abaCadastrar ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+                Editar Empresa
+            </button>
+            <button type="button"
+                    @onclick="() => _abaCadastrar = true"
+                    class="min-h-[44px] px-4 py-2 rounded font-label text-label-md border transition-colors @(_abaCadastrar ? "bg-primary text-on-primary border-primary" : "bg-surface-container-low dark:bg-dark-card-alt border-outline-variant dark:border-dark-border text-on-surface dark:text-dark-text")">
+                Cadastrar Empresa (Master)
+            </button>
+        </div>
+    }
+
+    @if (EhMaster && _abaCadastrar)
+    {
+        <form class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" @onsubmit="CadastrarEmpresa" novalidate>
+            <CampoFormulario Id="emp-cad-nome"
+                             Rotulo="Nome da barbearia"
+                             Obrigatorio="true"
+                             IconeEsquerda="storefront"
+                             Placeholder="Barbearia Dom Pedro"
+                             @bind-Valor="_novoNome" />
+
+            <CampoFormulario Id="emp-cad-slug"
+                             Rotulo="Slug da página pública (/b/slug)"
+                             Obrigatorio="true"
+                             IconeEsquerda="link"
+                             Placeholder="dom-pedro"
+                             @bind-Valor="_novoSlug" />
+
+            <CampoSelecao Id="emp-cad-fuso"
+                          Rotulo="Fuso horário"
+                          @bind-Valor="_novoFuso">
+                <option value="America/Sao_Paulo">America/Sao_Paulo (Brasília)</option>
+                <option value="America/Manaus">America/Manaus</option>
+                <option value="America/Fortaleza">America/Fortaleza</option>
+            </CampoSelecao>
+
+            <div class="sm:col-span-2 flex justify-end pt-2">
+                <button type="submit"
+                        class="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                    Cadastrar Barbearia
+                </button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md" @onsubmit="SalvarEdicaoEmpresa" novalidate>
+            <CampoFormulario Id="emp-edit-nome"
+                             Rotulo="Nome da barbearia"
+                             Obrigatorio="true"
+                             IconeEsquerda="storefront"
+                             @bind-Valor="_nomeAtual" />
+
+            <CampoFormulario Id="emp-edit-slug"
+                             Rotulo="Slug público"
+                             Obrigatorio="true"
+                             IconeEsquerda="link"
+                             @bind-Valor="_slugAtual" />
+
+            <CampoFormulario Id="emp-edit-tel"
+                             Rotulo="WhatsApp / Telefone"
+                             IconeEsquerda="call"
+                             Placeholder="(11) 99999-9999"
+                             @bind-Valor="_telefoneAtual" />
+
+            <CampoSelecao Id="emp-edit-fuso"
+                          Rotulo="Fuso horário"
+                          @bind-Valor="_fusoAtual">
+                <option value="America/Sao_Paulo">America/Sao_Paulo (Brasília)</option>
+                <option value="America/Manaus">America/Manaus</option>
+                <option value="America/Fortaleza">America/Fortaleza</option>
+            </CampoSelecao>
+
+            <div class="sm:col-span-2 flex justify-end pt-2">
+                <button type="submit"
+                        class="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-90">
+                    Salvar Alterações
+                </button>
+            </div>
+        </form>
+    }
+</ModalCentral>
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public bool EhMaster { get; set; }
+    [Parameter] public string NomeEmpresaInicial { get; set; } = "Barbearia Dom Pedro";
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public EventCallback<string> AoNotificar { get; set; }
+
+    private bool _abaCadastrar;
+
+    private string _nomeAtual = "Barbearia Dom Pedro";
+    private string _slugAtual = "barbearia-dom-pedro";
+    private string _telefoneAtual = "(11) 98888-7777";
+    private string _fusoAtual = "America/Sao_Paulo";
+
+    private string _novoNome = string.Empty;
+    private string _novoSlug = string.Empty;
+    private string _novoFuso = "America/Sao_Paulo";
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrWhiteSpace(NomeEmpresaInicial) && _nomeAtual == "Barbearia Dom Pedro")
+            _nomeAtual = NomeEmpresaInicial;
+
+        if (!EhMaster)
+            _abaCadastrar = false;
+    }
+
+    private async Task SalvarEdicaoEmpresa()
+    {
+        if (string.IsNullOrWhiteSpace(_nomeAtual))
+        {
+            await AoNotificar.InvokeAsync("Informe o nome da barbearia.");
+            return;
+        }
+
+        await AoNotificar.InvokeAsync($"Dados de \"{_nomeAtual.Trim()}\" atualizados na tela!");
+        await AoFechar.InvokeAsync();
+    }
+
+    private async Task CadastrarEmpresa()
+    {
+        if (string.IsNullOrWhiteSpace(_novoNome) || string.IsNullOrWhiteSpace(_novoSlug))
+        {
+            await AoNotificar.InvokeAsync("Informe o nome e o slug da nova barbearia.");
+            return;
+        }
+
+        var nomeCriado = _novoNome.Trim();
+        _novoNome = string.Empty;
+        _novoSlug = string.Empty;
+        _abaCadastrar = false;
+        await AoNotificar.InvokeAsync($"Barbearia \"{nomeCriado}\" cadastrada na tela!");
+    }
+}

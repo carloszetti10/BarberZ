@@ -75,5 +75,8 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<GrupoPermissao>()
             .HasQueryFilter(g => !UsuarioEstaAutenticado || g.EmpresaId == EmpresaIdFiltro);
+
+        modelBuilder.Entity<GrupoPermissaoItem>()
+            .HasQueryFilter(gp => !UsuarioEstaAutenticado || gp.Grupo.EmpresaId == EmpresaIdFiltro);
     }
 }

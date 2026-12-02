@@ -1,3 +1,4 @@
+using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Compartilhado.Contexto;
 using BarberERP.Api.Compartilhado.Excecoes;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,9 @@ public class IsolamentoEmpresaInterceptor : SaveChangesInterceptor
 
     private void ValidarIsolamento(DbContext? contexto)
     {
-        if (contexto == null || !_usuarioLogado.EstaAutenticado)
+        if (contexto == null
+            || !_usuarioLogado.EstaAutenticado
+            || _usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema)
             return;
 
         var empresaAtiva = _usuarioLogado.EmpresaId;

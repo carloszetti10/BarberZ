@@ -1,3 +1,4 @@
+using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Compartilhado.Contexto;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
@@ -28,7 +29,11 @@ public class TratadorGlobalExcecoes : IExceptionHandler
     {
         var usuarioLogado = context.RequestServices.GetService<IUsuarioLogado>();
         var correlationId = usuarioLogado?.CorrelationId ?? context.TraceIdentifier;
-        var empresaId = usuarioLogado?.EstaAutenticado == true ? usuarioLogado.EmpresaId : (long?)null;
+        var ehAdmSistema = usuarioLogado?.EstaAutenticado == true
+            && usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema;
+        var empresaId = usuarioLogado?.EstaAutenticado == true && !ehAdmSistema
+            ? usuarioLogado.EmpresaId
+            : (long?)null;
         var usuarioId = usuarioLogado?.EstaAutenticado == true ? usuarioLogado.UsuarioId : (long?)null;
         var rota = context.Request.Path.Value;
 

@@ -116,7 +116,9 @@ app.UseAuthorization();
 app.Use(async (contexto, proximo) =>
 {
     var usuarioLogado = contexto.RequestServices.GetRequiredService<IUsuarioLogado>();
-    var empresaId = usuarioLogado.EstaAutenticado ? usuarioLogado.EmpresaId.ToString() : "-";
+    var temEmpresa = usuarioLogado.EstaAutenticado
+        && usuarioLogado.Papel != ConstantesAutenticacao.Papeis.AdmSistema;
+    var empresaId = temEmpresa ? usuarioLogado.EmpresaId.ToString() : "-";
     var usuarioId = usuarioLogado.EstaAutenticado ? usuarioLogado.UsuarioId.ToString() : "-";
 
     using (LogContext.PushProperty("EmpresaId", empresaId))

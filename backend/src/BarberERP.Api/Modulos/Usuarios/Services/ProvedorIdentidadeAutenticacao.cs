@@ -54,8 +54,25 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
         };
     }
 
-    public async Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId)
+    public async Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId, bool ehAdmSistema = false)
     {
+        if (ehAdmSistema)
+        {
+            var adm = await _admRepository.ObterPorIdAsync(usuarioId);
+            if (adm == null)
+                return null;
+
+            return new UsuarioCredenciaisDto
+            {
+                UsuarioId = adm.Id,
+                Nome = adm.Nome,
+                Email = adm.Email,
+                HashSenha = adm.HashSenha,
+                EhAdmSistema = true,
+                Ativo = adm.Ativo
+            };
+        }
+
         var usuario = await _usuarioRepository.ObterPorIdAsync(usuarioId);
         if (usuario == null)
             return null;
@@ -103,8 +120,20 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
         return adm != null && adm.Ativo;
     }
 
-    public async Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha)
+    public async Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha, bool ehAdmSistema = false)
     {
+        if (ehAdmSistema)
+        {
+            var adm = await _admRepository.ObterPorIdAsync(usuarioId);
+            if (adm == null)
+                return;
+
+            adm.HashSenha = novoHashSenha;
+            adm.ExigeTrocaSenha = false;
+            await _admRepository.AtualizarAsync(adm);
+            return;
+        }
+
         var usuario = await _usuarioRepository.ObterPorIdAsync(usuarioId);
         if (usuario == null)
             return;

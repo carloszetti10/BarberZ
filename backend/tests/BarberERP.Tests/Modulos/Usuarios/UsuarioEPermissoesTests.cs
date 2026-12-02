@@ -172,6 +172,33 @@ public class UsuarioEPermissoesTests
         return (usuarioSvc, permSvc);
     }
 
+    [Fact]
+    public async Task ListarGruposDaEmpresaAsync_BarbeiroSemPermissao_DeveLancar403()
+    {
+        using var db = CriarDb();
+        var (_, permSvc) = CriarServicos(db, usuarioId: 99, empresaId: 1, papel: "Barbeiro");
+
+        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => permSvc.ListarGruposDaEmpresaAsync());
+        Assert.Equal(403, ex.CodigoStatusHttp);
+    }
+
+    [Fact]
+    public async Task AtualizarPermissoesDoGrupoAsync_ComPermissaoInexistente_DeveLancar400()
+    {
+        using var db = CriarDb();
+        var (_, permSvc) = CriarServicos(db, usuarioId: 1, empresaId: 1, papel: "Proprietario");
+        var grupos = await permSvc.ListarGruposDaEmpresaAsync();
+        var grupoBarbeiro = grupos.First(g => g.Nome == "Barbeiro");
+
+        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() =>
+            permSvc.AtualizarPermissoesDoGrupoAsync(grupoBarbeiro.Id, new AtualizarPermissoesGrupoDto
+            {
+                PermissaoIds = [999999]
+            }));
+
+        Assert.Equal(400, ex.CodigoStatusHttp);
+    }
+
     private sealed class UsuarioLogadoFalso(long usuarioId, long empresaId, string papel) : IUsuarioLogado
     {
         public bool EstaAutenticado => true;

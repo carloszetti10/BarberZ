@@ -187,6 +187,49 @@ public class AutenticacaoServiceTests
         Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, sessao.Papel);
     }
 
+    [Fact]
+    public async Task AdmSistema_DeveConsultarEuListarERevogarSessoesETrocarSenhaSemEmpresaId()
+    {
+        var (service, db, identidade) = CriarCenario(
+            usuarioId: 1,
+            empresaId: 0,
+            qtdBarbearias: 0,
+            sessaoAtualId: 100,
+            ehAdmSistema: true);
+
+        var (respostaLogin, _) = await service.EntrarAsync(
+            new RequisicaoLoginDto { Email = "dono@barber.com", Senha = "Senha123", EmpresaId = 999 },
+            "127.0.0.1",
+            "Chrome");
+
+        Assert.True(respostaLogin.LoginConcluido);
+        Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, respostaLogin.Usuario!.Papel);
+        Assert.Null(respostaLogin.Usuario.EmpresaId);
+
+        var eu = await service.ObterUsuarioAtualAsync();
+        Assert.Equal(1, eu.UsuarioId);
+        Assert.Null(eu.EmpresaId);
+        Assert.Equal(ConstantesAutenticacao.Papeis.AdmSistema, eu.Papel);
+
+        var sessoes = await service.ListarSessoesAtivasAsync();
+        Assert.Single(sessoes);
+
+        await service.TrocarSenhaAsync(new TrocarSenhaDto
+        {
+            SenhaAtual = "Senha123",
+            NovaSenha = "NovaSenha123",
+            ConfirmacaoNovaSenha = "NovaSenha123"
+        }, "127.0.0.1");
+
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            new PasswordHasher<object>().VerifyHashedPassword(new object(), identidade.HashSalvo, "NovaSenha123"));
+
+        await service.EncerrarSessaoAsync(sessoes[0].SessaoId, "127.0.0.1");
+        Assert.Empty(await service.ListarSessoesAtivasAsync());
+        Assert.NotNull((await db.Sessoes.FirstAsync()).RevogadaEm);
+    }
+
     private static (AutenticacaoService Service, AppDbContext Db, ProvedorIdentidadeFalso Identidade) CriarCenario(
         long usuarioId,
         long empresaId,
@@ -203,7 +246,8 @@ public class AutenticacaoServiceTests
         var sessaoRepo = new SessaoRepository(db);
         var rastroRepo = new RastroSegurancaRepository(db);
         var identidade = new ProvedorIdentidadeFalso(usuarioId, empresaId, qtdBarbearias, usuarioAtivo, ehAdmSistema);
-        var usuarioLogado = new UsuarioLogadoFalso(usuarioId, empresaId, sessaoAtualId);
+        var papel = ehAdmSistema ? ConstantesAutenticacao.Papeis.AdmSistema : ConstantesAutenticacao.Papeis.Proprietario;
+        var usuarioLogado = new UsuarioLogadoFalso(usuarioId, empresaId, sessaoAtualId, papel);
         var opcoesAuth = Options.Create(new OpcoesAutenticacao());
 
         var service = new AutenticacaoService(sessaoRepo, rastroRepo, identidade, usuarioLogado, opcoesAuth);
@@ -246,9 +290,9 @@ public class AutenticacaoServiceTests
             });
         }
 
-        public Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId)
+        public Task<UsuarioCredenciaisDto?> BuscarUsuarioPorIdAsync(long usuarioId, bool ehAdmSistema = false)
         {
-            if (usuarioId != _usuarioId)
+            if (usuarioId != _usuarioId || ehAdmSistema != _ehAdmSistema)
                 return Task.FromResult<UsuarioCredenciaisDto?>(null);
 
             return Task.FromResult<UsuarioCredenciaisDto?>(new UsuarioCredenciaisDto
@@ -293,20 +337,22 @@ public class AutenticacaoServiceTests
             });
         }
 
-        public Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha)
+        public Task AtualizarHashSenhaAsync(long usuarioId, string novoHashSenha, bool ehAdmSistema = false)
         {
             HashSalvo = novoHashSenha;
             return Task.CompletedTask;
         }
     }
 
-    private sealed class UsuarioLogadoFalso(long usuarioId, long empresaId, long sessaoId) : IUsuarioLogado
+    private sealed class UsuarioLogadoFalso(long usuarioId, long empresaId, long sessaoId, string papel) : IUsuarioLogado
     {
         public bool EstaAutenticado => true;
         public long? SessaoId => sessaoId;
         public long UsuarioId => usuarioId;
-        public long EmpresaId => empresaId;
-        public string Papel => "Proprietario";
+        public long EmpresaId => papel == ConstantesAutenticacao.Papeis.AdmSistema
+            ? throw new InfraestruturaExcecao("Barbearia ativa não identificada na sessão atual.")
+            : empresaId;
+        public string Papel => papel;
         public string CorrelationId => "corr-teste";
     }
 }
