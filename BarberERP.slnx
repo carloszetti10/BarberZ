@@ -6,7 +6,4 @@
   <Folder Name="/backend/tests/">
     <Project Path="backend/tests/BarberERP.Tests/BarberERP.Tests.csproj" />
   </Folder>
-  <Folder Name="/frontend/">
-    <Project Path="frontend/BarberERP.Web/BarberERP.Web.csproj" />
-  </Folder>
 </Solution>

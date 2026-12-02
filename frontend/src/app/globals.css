@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =====================================================================
+   Barber ERP — Tokens de Tema (Padrão Azul Escuro + Modo Escuro)
+   A cor primária padrão (#163A66) pode ser sobrescrita por empresa
+   via CSS custom properties (--primary, --topbar, --primary-container, etc.).
+   ===================================================================== */
+:root {
+  --primary: #163A66;
+  --on-primary: #FFFFFF;
+  --primary-container: #E6EEF8;
+  --on-primary-container: #0F294A;
+
+  --secondary: #7A1F2B;
+  --on-secondary: #FFFFFF;
+  --secondary-container: #FFEDEC;
+  --on-secondary-container: #630C1C;
+
+  --topbar: #0F2744;
+  --on-topbar: #FFFFFF;
+  --topbar-muted: #C4D4E6;
+
+  --sidebar: #F6F8FB;
+  --on-sidebar: #111827;
+  --sidebar-muted: #526071;
+  --sidebar-hover: #EBF0F7;
+
+  --background: #FFFFFF;
+  --on-background: #111827;
+  --surface: #FFFFFF;
+  --on-surface: #111827;
+  --surface-container-low: #F8FAFC;
+  --surface-container: #F1F5F9;
+  --surface-container-high: #E2E8F0;
+  --on-surface-variant: #4B5563;
+
+  --outline: #CBD5E1;
+  --outline-variant: #E2E8F0;
+
+  --dark-bg: #0B1220;
+  --dark-card: #111B2E;
+  --dark-card-alt: #18253D;
+  --dark-text: #F1F5F9;
+  --dark-muted: #94A3B8;
+  --dark-border: #23324D;
+
+  --confirmed: #3F8F5B;
+  --confirmed-container: #EBF7EE;
+  --on-confirmed-container: #00391B;
+  --pending: #D98E04;
+  --pending-container: #FFEEDD;
+  --on-pending-container: #643F00;
+  --cancelled: #7A1F2B;
+  --cancelled-container: #FFEDEC;
+  --on-cancelled-container: #630C1C;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+
+  --color-topbar: var(--topbar);
+  --color-on-topbar: var(--on-topbar);
+  --color-topbar-muted: var(--topbar-muted);
+
+  --color-sidebar: var(--sidebar);
+  --color-on-sidebar: var(--on-sidebar);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+
+  --color-background: var(--background);
+  --color-on-background: var(--on-background);
+  --color-surface: var(--surface);
+  --color-on-surface: var(--on-surface);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-on-surface-variant: var(--on-surface-variant);
+
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+
+  --color-dark-bg: var(--dark-bg);
+  --color-dark-card: var(--dark-card);
+  --color-dark-card-alt: var(--dark-card-alt);
+  --color-dark-text: var(--dark-text);
+  --color-dark-muted: var(--dark-muted);
+  --color-dark-border: var(--dark-border);
+
+  --color-confirmed: var(--confirmed);
+  --color-confirmed-container: var(--confirmed-container);
+  --color-on-confirmed-container: var(--on-confirmed-container);
+  --color-pending: var(--pending);
+  --color-pending-container: var(--pending-container);
+  --color-on-pending-container: var(--on-pending-container);
+  --color-cancelled: var(--cancelled);
+  --color-cancelled-container: var(--cancelled-container);
+  --color-on-cancelled-container: var(--on-cancelled-container);
+
+  --font-sans: var(--font-inter), "Inter", sans-serif;
+  --font-mono: var(--font-source-code-pro), "Source Code Pro", monospace;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-inter), "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

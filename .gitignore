@@ -11,10 +11,14 @@ logs/
 # Ambiente e segredos locais
 .env
 .env.*
+!.env.local.example
 appsettings.Local.json
 
-# Node / Tailwind CLI
+# Node / Next.js / Tailwind CLI
 node_modules/
+.next/
+out/
+next-env.d.ts
 
 # Sistema operacional
 .DS_Store
