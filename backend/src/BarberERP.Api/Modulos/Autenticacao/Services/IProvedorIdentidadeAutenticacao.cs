@@ -1,7 +1,7 @@
 namespace BarberERP.Api.Modulos.Autenticacao.Services;
 
 /// <summary>
-/// Contrato simples para o módulo Autenticação consultar usuários e suas barbearias
+/// Contrato simples para o módulo Autenticação consultar usuários e seus estabelecimentos
 /// sem acessar diretamente os repositórios ou modelos dos módulos Usuarios e Empresas.
 /// </summary>
 public interface IProvedorIdentidadeAutenticacao
@@ -24,15 +24,17 @@ public class UsuarioCredenciaisDto
     public string Email { get; set; } = string.Empty;
     public string HashSenha { get; set; } = string.Empty;
     public bool EhAdmSistema { get; set; }
+    public bool ExigeTrocaSenha { get; set; }
     public bool Ativo { get; set; }
 }
 
 /// <summary>
-/// Vínculo ativo entre um usuário e uma barbearia.
+/// Vínculo ativo entre um usuário e um estabelecimento.
 /// </summary>
 public class VinculoBarbeariaDto
 {
     public long EmpresaId { get; set; }
     public string NomeEmpresa { get; set; } = string.Empty;
     public string Papel { get; set; } = string.Empty;
+    public List<string> Perfis { get; set; } = new();
 }

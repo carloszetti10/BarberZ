@@ -10,7 +10,4 @@ export type {
   EmpresaMaster,
   UsuarioMasterItem,
   PainelGerencialDados,
-  PlanoEmpresa,
-  StatusEmpresa,
-  StatusUsuarioMaster,
 } from "./types/admin";

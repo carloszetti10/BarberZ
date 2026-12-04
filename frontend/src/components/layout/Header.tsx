@@ -11,6 +11,7 @@ import {
   Bell,
   Moon,
   Sun,
+  LogOut,
 } from "lucide-react";
 import { useTheme } from "@/components/providers/AppProviders";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
@@ -25,6 +26,7 @@ export interface HeaderProps {
   onOpenMobileSidebar: () => void;
   onToggleSidebarCollapse: () => void;
   onAction?: (label: string) => void;
+  onLogout?: () => void;
 }
 
 export function Header({
@@ -36,6 +38,7 @@ export function Header({
   onOpenMobileSidebar,
   onToggleSidebarCollapse,
   onAction,
+  onLogout,
 }: HeaderProps) {
   const { isDark, toggleTheme } = useTheme();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -151,6 +154,21 @@ export function Header({
               </p>
             </div>
           </div>
+          {onLogout && (
+            <div className="p-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onLogout();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface dark:text-dark-text hover:bg-surface-container dark:hover:bg-dark-border transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>Sair da conta</span>
+              </button>
+            </div>
+          )}
         </Dropdown>
       </div>
     </header>

@@ -1,19 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Store,
   BadgeCheck,
-  CreditCard,
+  Users,
   Search,
   Pencil,
   Trash2,
   UserPlus,
-  Users,
-  ShieldCheck,
-  LogIn,
+  Building2,
+  CheckCircle2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -25,13 +25,13 @@ import { Badge } from "@/components/ui/badge/Badge";
 import { Dialog } from "@/components/ui/dialog/Dialog";
 import { FormField } from "@/components/forms/FormField";
 import { FormActions } from "@/components/forms/FormActions";
+import { FormError } from "@/components/forms/FormError";
 import { DataTable, type DataTableColumn } from "@/components/tables/DataTable";
 import { TableActions } from "@/components/tables/TableActions";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Loading } from "@/components/feedback/Loading";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Toast } from "@/components/feedback/Toast";
-import { defaultPrimaryColor } from "@/lib/theme";
 import {
   useAdminPanel,
   empresaMasterSchema,
@@ -41,16 +41,26 @@ import {
   type UsuarioMasterFormValues,
   type UsuarioMasterItem,
 } from "@/modules/admin";
-import type { UsuarioSessao } from "@/types/common";
-
-const usuarioMasterSessao: UsuarioSessao = {
-  nomeUsuario: "Usuário Master",
-  email: "master@barbererp.com.br",
-  nomeEmpresa: "Administração Geral",
-  papel: "AdmSistema",
-};
+import { useLogoutMutation, useSessaoAtual } from "@/modules/auth";
 
 export default function AdminPage() {
+  const router = useRouter();
+  const sessaoQuery = useSessaoAtual();
+  const logoutMutation = useLogoutMutation();
+
+  useEffect(() => {
+    if (sessaoQuery.isError) {
+      router.replace("/login");
+    } else if (sessaoQuery.data && !sessaoQuery.data.ehAdmSistema) {
+      router.replace("/");
+    }
+  }, [sessaoQuery.isError, sessaoQuery.data, router]);
+
+  async function handleLogout() {
+    await logoutMutation.mutateAsync();
+    router.replace("/login");
+  }
+
   const {
     painelQuery,
     salvarEmpresaMutation,
@@ -60,12 +70,15 @@ export default function AdminPage() {
 
   const [activeKey, setActiveKey] = useState("empresas");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "Ativa" | "Suspensa">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "ativa" | "suspensa">("all");
 
   const [companyModalOpen, setCompanyModalOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<EmpresaMaster | null>(null);
+  const [companyError, setCompanyError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EmpresaMaster | null>(null);
+
   const [userModalOpen, setUserModalOpen] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
 
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -75,24 +88,26 @@ export default function AdminPage() {
     resolver: zodResolver(empresaMasterSchema),
     defaultValues: {
       nome: "",
-      cnpj: "",
-      cidade: "",
-      responsavel: "",
-      plano: "Plano Essencial",
-      status: "Ativa",
-      corPrimaria: defaultPrimaryColor,
+      slug: "",
+      fusoHorario: "America/Sao_Paulo",
+      ativa: true,
+      responsavelNome: "",
+      responsavelEmail: "",
+      responsavelTelefone: "",
+      senhaProvisoria: "",
     },
   });
 
   const userForm = useForm<UsuarioMasterFormValues>({
     resolver: zodResolver(usuarioMasterSchema),
     defaultValues: {
+      empresaId: 0,
       nome: "",
       email: "",
-      senha: "",
-      empresa: "",
-      perfil: "Administrador da empresa",
-      status: "Ativo",
+      telefone: "",
+      senhaProvisoria: "",
+      codigoPerfil: "PROPRIETARIO",
+      ativo: true,
     },
   });
 
@@ -100,74 +115,101 @@ export default function AdminPage() {
     setToastMessage(msg);
     setToastVisible(true);
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setToastVisible(false), 2400);
+    timerRef.current = setTimeout(() => setToastVisible(false), 2600);
   }
 
   function openNewCompanyModal() {
     setEditingCompany(null);
+    setCompanyError(null);
     companyForm.reset({
       id: undefined,
       nome: "",
-      cnpj: "",
-      cidade: "",
-      responsavel: "",
-      plano: "Plano Essencial",
-      status: "Ativa",
-      corPrimaria: defaultPrimaryColor,
+      slug: "",
+      fusoHorario: "America/Sao_Paulo",
+      ativa: true,
+      responsavelNome: "",
+      responsavelEmail: "",
+      responsavelTelefone: "",
+      senhaProvisoria: "",
     });
     setCompanyModalOpen(true);
   }
 
   function openEditCompanyModal(empresa: EmpresaMaster) {
     setEditingCompany(empresa);
+    setCompanyError(null);
     companyForm.reset({
       id: empresa.id,
       nome: empresa.nome,
-      cnpj: empresa.cnpj,
-      cidade: empresa.cidade,
-      responsavel: empresa.responsavel,
-      plano: empresa.plano,
-      status: empresa.status,
-      corPrimaria: empresa.corPrimaria || defaultPrimaryColor,
+      slug: empresa.slug,
+      fusoHorario: empresa.fusoHorario || "America/Sao_Paulo",
+      ativa: empresa.ativa,
+      responsavelNome: "",
+      responsavelEmail: "",
+      responsavelTelefone: "",
+      senhaProvisoria: "",
     });
     setCompanyModalOpen(true);
   }
 
   function openNewUserModal() {
-    const primeiraEmpresa = painelQuery.data?.empresas[0]?.nome ?? "";
+    const primeiraEmpresaId = painelQuery.data?.empresas[0]?.id ?? 0;
+    setUserError(null);
     userForm.reset({
+      empresaId: primeiraEmpresaId,
       nome: "",
       email: "",
-      senha: "",
-      empresa: primeiraEmpresa,
-      perfil: "Administrador da empresa",
-      status: "Ativo",
+      telefone: "",
+      senhaProvisoria: "",
+      codigoPerfil: "PROPRIETARIO",
+      ativo: true,
     });
     setUserModalOpen(true);
   }
 
   async function onSubmitCompany(values: EmpresaMasterFormValues) {
-    await salvarEmpresaMutation.mutateAsync(values);
-    setCompanyModalOpen(false);
-    showToast(
-      values.id
-        ? `Empresa "${values.nome}" alterada com sucesso!`
-        : `Empresa "${values.nome}" cadastrada!`
-    );
+    setCompanyError(null);
+    try {
+      await salvarEmpresaMutation.mutateAsync(values);
+      setCompanyModalOpen(false);
+      showToast(
+        values.id
+          ? `Empresa "${values.nome}" alterada com sucesso!`
+          : `Empresa "${values.nome}" cadastrada!`
+      );
+    } catch (err) {
+      setCompanyError(
+        err instanceof Error ? err.message : "Não foi possível salvar a empresa."
+      );
+    }
   }
 
   async function onConfirmDelete() {
     if (!deleteTarget) return;
     const nome = deleteTarget.nome;
-    await excluirEmpresaMutation.mutateAsync(deleteTarget.id);
-    setDeleteTarget(null);
-    showToast(`Empresa "${nome}" excluída.`);
+    try {
+      await excluirEmpresaMutation.mutateAsync(deleteTarget.id);
+      setDeleteTarget(null);
+      showToast(`Empresa "${nome}" excluída.`);
+    } catch (err) {
+      setDeleteTarget(null);
+      showToast(
+        err instanceof Error ? err.message : "Não foi possível excluir a empresa."
+      );
+    }
   }
 
   async function onSubmitUser(values: UsuarioMasterFormValues) {
-    await criarUsuarioMutation.mutateAsync(values);
-    setUserModalOpen(false);
-    showToast(`Usuário "${values.nome}" cadastrado em ${values.empresa}!`);
+    setUserError(null);
+    try {
+      const criado = await criarUsuarioMutation.mutateAsync(values);
+      setUserModalOpen(false);
+      showToast(`Usuário "${criado.nome}" cadastrado em ${criado.empresa}!`);
+    } catch (err) {
+      setUserError(
+        err instanceof Error ? err.message : "Não foi possível cadastrar o usuário."
+      );
+    }
   }
 
   const filteredCompanies = useMemo(() => {
@@ -177,9 +219,13 @@ export default function AdminPage() {
       const matchText =
         !q ||
         item.nome.toLowerCase().includes(q) ||
-        item.cnpj.toLowerCase().includes(q) ||
-        item.cidade.toLowerCase().includes(q);
-      const matchStatus = statusFilter === "all" || item.status === statusFilter;
+        item.slug.toLowerCase().includes(q) ||
+        (item.responsavelNome?.toLowerCase().includes(q) ?? false) ||
+        (item.responsavelEmail?.toLowerCase().includes(q) ?? false);
+      const matchStatus =
+        statusFilter === "all" ||
+        (statusFilter === "ativa" && item.ativa) ||
+        (statusFilter === "suspensa" && !item.ativa);
       return matchText && matchStatus;
     });
   }, [painelQuery.data?.empresas, search, statusFilter]);
@@ -189,47 +235,52 @@ export default function AdminPage() {
       key: "empresa",
       header: "Empresa",
       render: (item) => (
-        <div className="flex items-center gap-2.5">
-          <span
-            className="h-3 w-3 shrink-0 rounded-full border border-outline-variant dark:border-dark-border"
-            style={{ backgroundColor: item.corPrimaria }}
-            title={`Cor primária: ${item.corPrimaria}`}
-          />
-          <div className="flex flex-col">
-            <span className="text-[13px] font-semibold text-on-surface dark:text-dark-text whitespace-nowrap">
-              {item.nome}
-            </span>
-            <span className="text-xs text-on-surface-variant dark:text-dark-muted">
-              {item.responsavel}
-            </span>
-          </div>
+        <div className="flex flex-col">
+          <span className="text-[13px] font-semibold text-on-surface dark:text-dark-text whitespace-nowrap">
+            {item.nome}
+          </span>
+          <span className="text-xs font-mono text-on-surface-variant dark:text-dark-muted">
+            {item.slug}
+          </span>
         </div>
       ),
     },
     {
-      key: "cnpj",
-      header: "CNPJ",
+      key: "responsavel",
+      header: "Responsável",
+      render: (item) =>
+        item.responsavelNome ? (
+          <div className="flex flex-col">
+            <span className="text-sm text-on-surface dark:text-dark-text whitespace-nowrap">
+              {item.responsavelNome}
+            </span>
+            {item.responsavelEmail && (
+              <span className="text-xs text-on-surface-variant dark:text-dark-muted">
+                {item.responsavelEmail}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs text-on-surface-variant dark:text-dark-muted">
+            Sem responsável vinculado
+          </span>
+        ),
+    },
+    {
+      key: "usuarios",
+      header: "Usuários",
       render: (item) => (
-        <span className="font-mono text-xs text-on-surface dark:text-dark-text tabular-nums whitespace-nowrap">
-          {item.cnpj}
+        <span className="text-sm text-on-surface dark:text-dark-text tabular-nums">
+          {item.totalUsuarios}
         </span>
       ),
     },
     {
-      key: "cidade",
-      header: "Cidade",
+      key: "fuso",
+      header: "Fuso horário",
       render: (item) => (
-        <span className="text-sm text-on-surface-variant dark:text-dark-muted whitespace-nowrap">
-          {item.cidade}
-        </span>
-      ),
-    },
-    {
-      key: "plano",
-      header: "Plano",
-      render: (item) => (
-        <span className="text-sm text-on-surface dark:text-dark-text whitespace-nowrap">
-          {item.plano}
+        <span className="text-xs text-on-surface-variant dark:text-dark-muted whitespace-nowrap">
+          {item.fusoHorario}
         </span>
       ),
     },
@@ -237,8 +288,8 @@ export default function AdminPage() {
       key: "status",
       header: "Status",
       render: (item) => (
-        <Badge variant={item.status === "Ativa" ? "confirmed" : "cancelled"}>
-          {item.status}
+        <Badge variant={item.ativa ? "confirmed" : "cancelled"}>
+          {item.ativa ? "Ativa" : "Suspensa"}
         </Badge>
       ),
     },
@@ -308,8 +359,8 @@ export default function AdminPage() {
       key: "status",
       header: "Status",
       render: (item) => (
-        <Badge variant={item.status === "Ativo" ? "confirmed" : "cancelled"}>
-          {item.status}
+        <Badge variant={item.ativo ? "confirmed" : "cancelled"}>
+          {item.ativo ? "Ativo" : "Inativo"}
         </Badge>
       ),
     },
@@ -323,7 +374,7 @@ export default function AdminPage() {
     showToast(`Seção "${label}" será conectada na próxima etapa.`);
   }
 
-  if (painelQuery.isLoading) {
+  if (sessaoQuery.isLoading || painelQuery.isLoading || !sessaoQuery.data) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background dark:bg-dark-bg">
         <Loading label="Carregando painel gerencial..." />
@@ -342,21 +393,23 @@ export default function AdminPage() {
     );
   }
 
-  const { empresas, usuarios, receitaMensal, acessosHoje } = painelQuery.data;
-  const activeCount = empresas.filter((e) => e.status === "Ativa").length;
+  const { empresas, usuarios, totalEmpresas, empresasAtivas, totalUsuarios } =
+    painelQuery.data;
   const isUsersView = activeKey === "usuarios";
-  const corPrimariaAtual = companyForm.watch("corPrimaria");
+  const usuariosAtivos = usuarios.filter((u) => u.ativo).length;
+  const empresasComUsuarios = new Set(usuarios.map((u) => u.empresaId)).size;
 
   return (
     <>
       <AppShell
-        usuario={usuarioMasterSessao}
+        usuario={sessaoQuery.data}
         activeKey={activeKey}
         badge="Master"
         showHelp={false}
         isMaster
         navGroups={masterNavigationGroups}
         onSelectItem={handleSelectNav}
+        onLogout={handleLogout}
       >
         {!isUsersView ? (
           <div className="flex flex-col gap-6">
@@ -384,10 +437,10 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
-                    {empresas.length}
+                    {totalEmpresas}
                   </span>
                   <span className="text-xs text-on-surface-variant dark:text-dark-muted">
-                    Base ativa
+                    Base real
                   </span>
                 </div>
               </article>
@@ -401,7 +454,7 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
-                    {activeCount}
+                    {empresasAtivas}
                   </span>
                   <Badge variant="confirmed">Em operação</Badge>
                 </div>
@@ -410,16 +463,16 @@ export default function AdminPage() {
               <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant dark:border-dark-border bg-surface dark:bg-dark-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-on-surface-variant dark:text-dark-muted">
-                    Receita mensal (MRR)
+                    Usuários vinculados
                   </span>
-                  <CreditCard className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
+                  <Users className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums whitespace-nowrap">
-                    {receitaMensal}
+                  <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
+                    {totalUsuarios}
                   </span>
                   <span className="text-xs text-on-surface-variant dark:text-dark-muted">
-                    Assinaturas
+                    Contas nas empresas
                   </span>
                 </div>
               </article>
@@ -438,7 +491,7 @@ export default function AdminPage() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar por nome, CNPJ ou cidade..."
+                  placeholder="Buscar por nome, slug ou responsável..."
                   className="pl-9"
                 />
               </div>
@@ -453,13 +506,13 @@ export default function AdminPage() {
                   id="status-filter"
                   value={statusFilter}
                   onChange={(e) =>
-                    setStatusFilter(e.target.value as "all" | "Ativa" | "Suspensa")
+                    setStatusFilter(e.target.value as "all" | "ativa" | "suspensa")
                   }
                   className="w-auto min-w-[130px]"
                 >
                   <option value="all">Todas</option>
-                  <option value="Ativa">Ativas</option>
-                  <option value="Suspensa">Suspensas</option>
+                  <option value="ativa">Ativas</option>
+                  <option value="suspensa">Suspensas</option>
                 </Select>
               </div>
             </section>
@@ -467,8 +520,8 @@ export default function AdminPage() {
             <DataTable
               columns={companyColumns}
               data={filteredCompanies}
-              keyExtractor={(item) => item.id}
-              emptyTitle="Nenhuma empresa encontrada com os filtros informados."
+              keyExtractor={(item) => String(item.id)}
+              emptyTitle="Nenhuma empresa cadastrada."
             />
           </div>
         ) : (
@@ -477,7 +530,10 @@ export default function AdminPage() {
               title="Gerenciamento de usuários"
               subtitle="Cadastre e gerencie os usuários vinculados às barbearias"
               actions={
-                <Button onClick={openNewUserModal}>
+                <Button
+                  onClick={openNewUserModal}
+                  disabled={empresas.length === 0}
+                >
                   <UserPlus className="h-[18px] w-[18px]" aria-hidden="true" />
                   <span>Cadastrar usuário</span>
                 </Button>
@@ -500,44 +556,40 @@ export default function AdminPage() {
                     {usuarios.length}
                   </span>
                   <span className="text-xs text-on-surface-variant dark:text-dark-muted">
+                    Vínculos totais
+                  </span>
+                </div>
+              </article>
+
+              <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant dark:border-dark-border bg-surface dark:bg-dark-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-on-surface-variant dark:text-dark-muted">
                     Contas ativas
                   </span>
+                  <CheckCircle2 className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
+                    {usuariosAtivos}
+                  </span>
+                  <Badge variant="confirmed">Liberadas</Badge>
                 </div>
               </article>
 
               <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant dark:border-dark-border bg-surface dark:bg-dark-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-on-surface-variant dark:text-dark-muted">
-                    Administradores
+                    Empresas com usuários
                   </span>
-                  <ShieldCheck className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
+                  <Building2 className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
-                    {
-                      usuarios.filter(
-                        (u) => u.perfil === "Administrador da empresa"
-                      ).length
-                    }
+                    {empresasComUsuarios}
                   </span>
                   <span className="text-xs text-on-surface-variant dark:text-dark-muted">
-                    Por empresa
+                    De {totalEmpresas} empresas
                   </span>
-                </div>
-              </article>
-
-              <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant dark:border-dark-border bg-surface dark:bg-dark-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-on-surface-variant dark:text-dark-muted">
-                    Acessos hoje
-                  </span>
-                  <LogIn className="h-5 w-5 text-primary dark:text-topbar-muted" aria-hidden="true" />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[28px] leading-9 font-bold text-on-surface dark:text-dark-text tabular-nums">
-                    {acessosHoje}
-                  </span>
-                  <Badge variant="confirmed">Normal</Badge>
                 </div>
               </article>
             </section>
@@ -545,7 +597,7 @@ export default function AdminPage() {
             <DataTable
               columns={userColumns}
               data={usuarios}
-              keyExtractor={(item) => item.id}
+              keyExtractor={(item) => String(item.usuarioEmpresaId)}
               emptyTitle="Nenhum usuário cadastrado."
             />
           </div>
@@ -564,6 +616,8 @@ export default function AdminPage() {
           className="flex flex-col gap-4"
           noValidate
         >
+          <FormError message={companyError ?? undefined} />
+
           <FormField
             id="field-name"
             label="Nome da empresa"
@@ -579,102 +633,112 @@ export default function AdminPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField
-              id="field-cnpj"
-              label="CNPJ"
-              required
-              error={companyForm.formState.errors.cnpj?.message}
+              id="field-slug"
+              label="Slug (opcional)"
+              error={companyForm.formState.errors.slug?.message}
             >
               <Input
-                id="field-cnpj"
-                placeholder="00.000.000/0001-00"
-                className="tabular-nums"
-                {...companyForm.register("cnpj")}
+                id="field-slug"
+                placeholder="barbearia-central"
+                {...companyForm.register("slug")}
               />
             </FormField>
 
             <FormField
-              id="field-city"
-              label="Cidade / UF"
-              required
-              error={companyForm.formState.errors.cidade?.message}
+              id="field-fuso"
+              label="Fuso horário"
+              error={companyForm.formState.errors.fusoHorario?.message}
             >
-              <Input
-                id="field-city"
-                placeholder="São Paulo, SP"
-                {...companyForm.register("cidade")}
-              />
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField
-              id="field-owner"
-              label="Responsável"
-              required
-              error={companyForm.formState.errors.responsavel?.message}
-            >
-              <Input
-                id="field-owner"
-                placeholder="Nome do responsável"
-                {...companyForm.register("responsavel")}
-              />
-            </FormField>
-
-            <FormField
-              id="field-plan"
-              label="Plano"
-              error={companyForm.formState.errors.plano?.message}
-            >
-              <Select id="field-plan" {...companyForm.register("plano")}>
-                <option value="Plano Essencial">Plano Essencial</option>
-                <option value="Plano Pro">Plano Pro</option>
-                <option value="Multi-unidade">Multi-unidade</option>
+              <Select id="field-fuso" {...companyForm.register("fusoHorario")}>
+                <option value="America/Sao_Paulo">America/Sao_Paulo</option>
+                <option value="America/Manaus">America/Manaus</option>
+                <option value="America/Fortaleza">America/Fortaleza</option>
+                <option value="America/Recife">America/Recife</option>
+                <option value="America/Cuiaba">America/Cuiaba</option>
+                <option value="America/Rio_Branco">America/Rio_Branco</option>
               </Select>
             </FormField>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField
+          <FormField
+            id="field-status"
+            label="Status"
+            error={companyForm.formState.errors.ativa?.message}
+          >
+            <Select
               id="field-status"
-              label="Status"
-              error={companyForm.formState.errors.status?.message}
+              value={companyForm.watch("ativa") ? "true" : "false"}
+              onChange={(e) =>
+                companyForm.setValue("ativa", e.target.value === "true", {
+                  shouldValidate: true,
+                })
+              }
             >
-              <Select id="field-status" {...companyForm.register("status")}>
-                <option value="Ativa">Ativa</option>
-                <option value="Suspensa">Suspensa</option>
-              </Select>
-            </FormField>
+              <option value="true">Ativa</option>
+              <option value="false">Suspensa</option>
+            </Select>
+          </FormField>
 
-            <FormField
-              id="field-cor-primaria"
-              label="Cor primária"
-              error={companyForm.formState.errors.corPrimaria?.message}
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  aria-label="Selecionar cor primária"
-                  value={
-                    /^#[0-9a-fA-F]{6}$/.test(corPrimariaAtual)
-                      ? corPrimariaAtual
-                      : defaultPrimaryColor
-                  }
-                  onChange={(e) =>
-                    companyForm.setValue("corPrimaria", e.target.value.toUpperCase(), {
-                      shouldValidate: true,
-                    })
-                  }
-                  className="h-11 w-12 shrink-0 cursor-pointer rounded-lg border border-outline-variant dark:border-dark-border bg-surface p-1"
-                />
-                <Input
-                  id="field-cor-primaria"
-                  placeholder="#163A66"
-                  className="font-mono uppercase"
-                  {...companyForm.register("corPrimaria")}
-                />
+          {!editingCompany && (
+            <div className="flex flex-col gap-3 rounded-lg border border-outline-variant dark:border-dark-border p-3">
+              <p className="text-xs font-semibold text-on-surface-variant dark:text-dark-muted">
+                Primeiro proprietário (opcional)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormField
+                  id="field-owner-name"
+                  label="Nome do responsável"
+                  error={companyForm.formState.errors.responsavelNome?.message}
+                >
+                  <Input
+                    id="field-owner-name"
+                    placeholder="Ex.: João Silva"
+                    {...companyForm.register("responsavelNome")}
+                  />
+                </FormField>
+
+                <FormField
+                  id="field-owner-email"
+                  label="E-mail de acesso"
+                  error={companyForm.formState.errors.responsavelEmail?.message}
+                >
+                  <Input
+                    id="field-owner-email"
+                    type="email"
+                    placeholder="joao@barbearia.com"
+                    {...companyForm.register("responsavelEmail")}
+                  />
+                </FormField>
               </div>
-            </FormField>
-          </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormField
+                  id="field-owner-phone"
+                  label="Telefone"
+                  error={companyForm.formState.errors.responsavelTelefone?.message}
+                >
+                  <Input
+                    id="field-owner-phone"
+                    placeholder="(11) 99999-9999"
+                    {...companyForm.register("responsavelTelefone")}
+                  />
+                </FormField>
+
+                <FormField
+                  id="field-owner-password"
+                  label="Senha provisória"
+                  error={companyForm.formState.errors.senhaProvisoria?.message}
+                >
+                  <Input
+                    id="field-owner-password"
+                    type="password"
+                    placeholder="Mínimo 8 caracteres"
+                    {...companyForm.register("senhaProvisoria")}
+                  />
+                </FormField>
+              </div>
+            </div>
+          )}
 
           <FormActions className="border-t border-outline-variant dark:border-dark-border pt-4">
             <Button
@@ -683,7 +747,9 @@ export default function AdminPage() {
             >
               Cancelar
             </Button>
-            <Button type="submit">Salvar empresa</Button>
+            <Button type="submit" disabled={salvarEmpresaMutation.isPending}>
+              {salvarEmpresaMutation.isPending ? "Salvando..." : "Salvar empresa"}
+            </Button>
           </FormActions>
         </form>
       </Dialog>
@@ -700,6 +766,8 @@ export default function AdminPage() {
           className="flex flex-col gap-4"
           noValidate
         >
+          <FormError message={userError ?? undefined} />
+
           <FormField
             id="user-name"
             label="Nome completo"
@@ -730,15 +798,15 @@ export default function AdminPage() {
 
             <FormField
               id="user-password"
-              label="Senha inicial"
+              label="Senha provisória"
               required
-              error={userForm.formState.errors.senha?.message}
+              error={userForm.formState.errors.senhaProvisoria?.message}
             >
               <Input
                 id="user-password"
                 type="password"
                 placeholder="Mínimo 8 caracteres"
-                {...userForm.register("senha")}
+                {...userForm.register("senhaProvisoria")}
               />
             </FormField>
           </div>
@@ -747,11 +815,20 @@ export default function AdminPage() {
             <FormField
               id="user-company"
               label="Empresa vinculada"
-              error={userForm.formState.errors.empresa?.message}
+              required
+              error={userForm.formState.errors.empresaId?.message}
             >
-              <Select id="user-company" {...userForm.register("empresa")}>
+              <Select
+                id="user-company"
+                value={String(userForm.watch("empresaId") || "")}
+                onChange={(e) =>
+                  userForm.setValue("empresaId", Number(e.target.value), {
+                    shouldValidate: true,
+                  })
+                }
+              >
                 {empresas.map((emp) => (
-                  <option key={emp.id} value={emp.nome}>
+                  <option key={emp.id} value={emp.id}>
                     {emp.nome}
                   </option>
                 ))}
@@ -761,35 +838,55 @@ export default function AdminPage() {
             <FormField
               id="user-role"
               label="Perfil de acesso"
-              error={userForm.formState.errors.perfil?.message}
+              error={userForm.formState.errors.codigoPerfil?.message}
             >
-              <Select id="user-role" {...userForm.register("perfil")}>
-                <option value="Administrador da empresa">
-                  Administrador da empresa
-                </option>
-                <option value="Gerente">Gerente</option>
-                <option value="Barbeiro">Barbeiro</option>
-                <option value="Usuário Master">Usuário Master</option>
+              <Select id="user-role" {...userForm.register("codigoPerfil")}>
+                <option value="PROPRIETARIO">Proprietário</option>
+                <option value="COLABORADOR">Colaborador</option>
               </Select>
             </FormField>
           </div>
 
-          <FormField
-            id="user-status"
-            label="Status"
-            error={userForm.formState.errors.status?.message}
-          >
-            <Select id="user-status" {...userForm.register("status")}>
-              <option value="Ativo">Ativo</option>
-              <option value="Inativo">Inativo</option>
-            </Select>
-          </FormField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField
+              id="user-phone"
+              label="Telefone (opcional)"
+              error={userForm.formState.errors.telefone?.message}
+            >
+              <Input
+                id="user-phone"
+                placeholder="(11) 99999-9999"
+                {...userForm.register("telefone")}
+              />
+            </FormField>
+
+            <FormField
+              id="user-status"
+              label="Status"
+              error={userForm.formState.errors.ativo?.message}
+            >
+              <Select
+                id="user-status"
+                value={userForm.watch("ativo") ? "true" : "false"}
+                onChange={(e) =>
+                  userForm.setValue("ativo", e.target.value === "true", {
+                    shouldValidate: true,
+                  })
+                }
+              >
+                <option value="true">Ativo</option>
+                <option value="false">Inativo</option>
+              </Select>
+            </FormField>
+          </div>
 
           <FormActions className="border-t border-outline-variant dark:border-dark-border pt-4">
             <Button variant="outline" onClick={() => setUserModalOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit">Salvar usuário</Button>
+            <Button type="submit" disabled={criarUsuarioMutation.isPending}>
+              {criarUsuarioMutation.isPending ? "Salvando..." : "Salvar usuário"}
+            </Button>
           </FormActions>
         </form>
       </Dialog>
@@ -800,7 +897,7 @@ export default function AdminPage() {
         message={
           deleteTarget
             ? `Deseja excluir "${deleteTarget.nome}" do sistema?`
-            : "Esta ação removerá o acesso da empresa ao painel."
+            : "Esta ação removerá a empresa do sistema."
         }
         onConfirm={onConfirmDelete}
         onCancel={() => setDeleteTarget(null)}

@@ -26,7 +26,7 @@ export function useAdminPanel() {
   });
 
   const excluirEmpresaMutation = useMutation({
-    mutationFn: (id: string) => adminService.excluirEmpresa(id),
+    mutationFn: (id: number) => adminService.excluirEmpresa(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminQueryKey });
     },

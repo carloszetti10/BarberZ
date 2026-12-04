@@ -1,3 +1,4 @@
+using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Compartilhado.Comum;
 using BarberERP.Api.Compartilhado.Persistencia;
 using BarberERP.Api.Modulos.Usuarios.Models;
@@ -26,6 +27,8 @@ public class UsuarioRepository : IUsuarioRepository
     public async Task<List<UsuarioEmpresa>> ListarVinculosAtivosAsync(long usuarioId) =>
         await _context.UsuarioEmpresas
             .Include(ue => ue.Empresa)
+            .Include(ue => ue.Perfis)
+                .ThenInclude(up => up.Perfil)
             .Where(ue => ue.UsuarioId == usuarioId && ue.Ativo && ue.Empresa.Ativa)
             .ToListAsync();
 
@@ -33,6 +36,8 @@ public class UsuarioRepository : IUsuarioRepository
         await _context.UsuarioEmpresas
             .Include(ue => ue.Empresa)
             .Include(ue => ue.Usuario)
+            .Include(ue => ue.Perfis)
+                .ThenInclude(up => up.Perfil)
             .FirstOrDefaultAsync(ue =>
                 ue.UsuarioId == usuarioId
                 && ue.EmpresaId == empresaId
@@ -43,12 +48,23 @@ public class UsuarioRepository : IUsuarioRepository
     public async Task<UsuarioEmpresa?> ObterVinculoPorIdAsync(long usuarioEmpresaId, long empresaId) =>
         await _context.UsuarioEmpresas
             .Include(ue => ue.Usuario)
-            .Include(ue => ue.Grupo)
+            .Include(ue => ue.Perfis)
+                .ThenInclude(up => up.Perfil)
             .FirstOrDefaultAsync(ue => ue.Id == usuarioEmpresaId && ue.EmpresaId == empresaId);
 
     public async Task<bool> ExisteVinculoNaEmpresaAsync(long usuarioId, long empresaId) =>
         await _context.UsuarioEmpresas
             .AnyAsync(ue => ue.UsuarioId == usuarioId && ue.EmpresaId == empresaId);
+
+    public async Task<int> ContarProprietariosAtivosAsync(long empresaId, long? ignorarUsuarioEmpresaId = null) =>
+        await _context.UsuarioEmpresas
+            .Where(ue =>
+                ue.EmpresaId == empresaId
+                && ue.Ativo
+                && ue.Usuario.Ativo
+                && (ignorarUsuarioEmpresaId == null || ue.Id != ignorarUsuarioEmpresaId.Value)
+                && ue.Perfis.Any(up => up.Perfil.Ativo && up.Perfil.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario))
+            .CountAsync();
 
     public async Task<(List<UsuarioEmpresa> Itens, int Total)> ListarPaginadoPorEmpresaAsync(
         long empresaId,
@@ -56,7 +72,8 @@ public class UsuarioRepository : IUsuarioRepository
     {
         var query = _context.UsuarioEmpresas
             .Include(ue => ue.Usuario)
-            .Include(ue => ue.Grupo)
+            .Include(ue => ue.Perfis)
+                .ThenInclude(up => up.Perfil)
             .Where(ue => ue.EmpresaId == empresaId);
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
@@ -102,7 +119,45 @@ public class UsuarioRepository : IUsuarioRepository
 
     public async Task AtualizarVinculoAsync(UsuarioEmpresa vinculo)
     {
+        vinculo.AtualizadoEm = DateTime.UtcNow;
         _context.UsuarioEmpresas.Update(vinculo);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task DefinirPerfisDoVinculoAsync(long usuarioEmpresaId, long empresaId, List<long> perfilIds)
+    {
+        var atuais = await _context.UsuarioPerfis
+            .IgnoreQueryFilters()
+            .Where(up => up.UsuarioEmpresaId == usuarioEmpresaId && up.EmpresaId == empresaId)
+            .ToListAsync();
+
+        _context.UsuarioPerfis.RemoveRange(atuais);
+
+        var novos = perfilIds.Distinct().Select(perfilId => new UsuarioPerfil
+        {
+            EmpresaId = empresaId,
+            UsuarioEmpresaId = usuarioEmpresaId,
+            PerfilId = perfilId,
+            CriadoEm = DateTime.UtcNow
+        });
+
+        await _context.UsuarioPerfis.AddRangeAsync(novos);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task RevogarSessoesDoVinculoAsync(long usuarioId, long empresaId)
+    {
+        var agora = DateTime.UtcNow;
+        var sessoes = await _context.Sessoes
+            .Where(s => s.UsuarioId == usuarioId && s.EmpresaId == empresaId && s.RevogadaEm == null)
+            .ToListAsync();
+
+        if (sessoes.Count == 0)
+            return;
+
+        foreach (var sessao in sessoes)
+            sessao.RevogadaEm = agora;
+
         await _context.SaveChangesAsync();
     }
 }

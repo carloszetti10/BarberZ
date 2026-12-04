@@ -44,6 +44,15 @@ public static class ConstantesAutenticacao
     {
         public const string AdmSistema = "AdmSistema";
         public const string Proprietario = "Proprietario";
-        public const string Barbeiro = "Barbeiro";
+        public const string Colaborador = "Colaborador";
+    }
+
+    /// <summary>
+    /// Códigos fixos dos perfis padrão criados automaticamente para cada estabelecimento.
+    /// </summary>
+    public static class CodigosPerfil
+    {
+        public const string Proprietario = "PROPRIETARIO";
+        public const string Colaborador = "COLABORADOR";
     }
 }

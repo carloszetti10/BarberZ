@@ -1,4 +1,5 @@
 using BarberERP.Api.Compartilhado.Autenticacao;
+using BarberERP.Api.Compartilhado.Autorizacao;
 using BarberERP.Api.Compartilhado.Comum;
 using BarberERP.Api.Compartilhado.Contexto;
 using BarberERP.Api.Compartilhado.Excecoes;
@@ -10,6 +11,7 @@ using BarberERP.Api.Modulos.Usuarios.Repositories;
 using BarberERP.Api.Modulos.Usuarios.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Xunit;
 
 namespace BarberERP.Tests.Modulos.Usuarios;
@@ -17,135 +19,165 @@ namespace BarberERP.Tests.Modulos.Usuarios;
 public class UsuarioEPermissoesTests
 {
     [Fact]
-    public async Task CriarUsuario_ComGrupoDaBarbearia_DeveVincularComPermissoesDoGrupo()
+    public async Task CriarUsuario_ComPerfilColaborador_DeveVincularComPermissoesPadrao()
     {
         await using var db = CriarDb();
-        db.Empresas.Add(new Empresa { Id = 1, Nome = "Barbearia 1", Slug = "b1", Ativa = true });
-        await db.SaveChangesAsync();
+        var (propId, _) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 1);
 
-        var (usuarioService, permissaoService) = CriarServicos(db, usuarioId: 99, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
+        var (usuarioService, permissaoService, perfilService) = CriarServicos(
+            db, usuarioId: propId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
 
-        var grupos = await permissaoService.ListarGruposDaEmpresaAsync();
-        var grupoBarbeiro = grupos.Single(g => g.Nome == ConstantesAutenticacao.Papeis.Barbeiro);
+        var perfis = await perfilService.ListarPaginadoAsync(new FiltroPerfilDto());
+        var perfilColaborador = perfis.Itens.Single(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Colaborador);
 
         var criado = await usuarioService.CriarAsync(new CriarUsuarioBarbeariaDto
         {
-            Nome = "João Barbeiro",
-            Email = "joao@barber.com",
+            Nome = "João Colaborador",
+            Email = "joao@salao.com",
             Telefone = "11999999999",
             SenhaProvisoria = "Senha123",
-            GrupoId = grupoBarbeiro.Id
+            PerfilIds = [perfilColaborador.Id]
         });
 
-        Assert.Equal("João Barbeiro", criado.Nome);
-        Assert.Equal(grupoBarbeiro.Id, criado.GrupoId);
-        Assert.Equal("Barbeiro", criado.NomeGrupo);
+        Assert.Equal("João Colaborador", criado.Nome);
+        Assert.Single(criado.Perfis);
+        Assert.Equal("Colaborador", criado.Perfis[0].Nome);
         Assert.True(criado.ExigeTrocaSenha);
 
-        // Barbeiro recém-criado já herda permissão do grupo ("agenda.lancar") e não tem "usuarios.gerenciar"
-        var (_, servPermJoao) = CriarServicos(db, usuarioId: criado.UsuarioId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Barbeiro);
-        Assert.True(await servPermJoao.UsuarioAtualTemPermissaoAsync("agenda.lancar"));
-        Assert.False(await servPermJoao.UsuarioAtualTemPermissaoAsync("usuarios.gerenciar"));
+        var (_, servPermJoao, _) = CriarServicos(
+            db, usuarioId: criado.UsuarioId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Colaborador);
+
+        Assert.True(await servPermJoao.UsuarioAtualTemPermissaoAsync(CatalogoPermissoes.AgendaAgendamentosCriar));
+        Assert.False(await servPermJoao.UsuarioAtualTemPermissaoAsync(CatalogoPermissoes.UsuariosCriar));
     }
 
     [Fact]
-    public async Task CriarUsuario_ComGrupoDeOutraBarbearia_DeveFalhar()
+    public async Task CriarUsuario_ComPerfilDeOutroEstabelecimento_DeveFalhar404()
     {
         await using var db = CriarDb();
-        db.Empresas.AddRange(
-            new Empresa { Id = 1, Nome = "B1", Slug = "b1", Ativa = true },
-            new Empresa { Id = 2, Nome = "B2", Slug = "b2", Ativa = true });
-        await db.SaveChangesAsync();
+        var (prop1, _) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 1);
+        var (prop2, _) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 2);
 
-        var (_, permEmpresa2) = CriarServicos(db, usuarioId: 1, empresaId: 2, papel: ConstantesAutenticacao.Papeis.Proprietario);
-        var gruposEmpresa2 = await permEmpresa2.ListarGruposDaEmpresaAsync();
+        var (_, _, perfilSvc2) = CriarServicos(db, usuarioId: prop2, empresaId: 2, papel: ConstantesAutenticacao.Papeis.Proprietario);
+        var perfisEmpresa2 = await perfilSvc2.ListarPaginadoAsync(new FiltroPerfilDto());
 
-        var (usuarioEmpresa1, _) = CriarServicos(db, usuarioId: 2, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
+        var (usuarioSvc1, _, _) = CriarServicos(db, usuarioId: prop1, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
 
-        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => usuarioEmpresa1.CriarAsync(new CriarUsuarioBarbeariaDto
+        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => usuarioSvc1.CriarAsync(new CriarUsuarioBarbeariaDto
         {
             Nome = "Invasor",
-            Email = "inv@barber.com",
+            Email = "inv@salao.com",
             SenhaProvisoria = "Senha123",
-            GrupoId = gruposEmpresa2[0].Id
+            PerfilIds = [perfisEmpresa2.Itens[0].Id]
         }));
 
         Assert.Equal(StatusCodes.Status404NotFound, ex.CodigoStatusHttp);
     }
 
     [Fact]
-    public async Task ExcecaoIndividual_DeveSobrescreverPermissaoDoGrupo()
+    public async Task ExcecaoNegada_DevePrevalecerMesmoQuandoMultiplosPerfisConcedem()
     {
         await using var db = CriarDb();
-        db.Empresas.Add(new Empresa { Id = 1, Nome = "B1", Slug = "b1", Ativa = true });
-        await db.SaveChangesAsync();
+        var (propId, _) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 1);
 
-        var (usuarioService, permissaoService) = CriarServicos(db, usuarioId: 99, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
-        var grupos = await permissaoService.ListarGruposDaEmpresaAsync();
-        var grupoBarbeiro = grupos.Single(g => g.Nome == ConstantesAutenticacao.Papeis.Barbeiro);
+        var (usuarioSvc, permSvc, perfilSvc) = CriarServicos(
+            db, usuarioId: propId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
 
-        var criado = await usuarioService.CriarAsync(new CriarUsuarioBarbeariaDto
+        var perfis = await perfilSvc.ListarPaginadoAsync(new FiltroPerfilDto());
+        var perfilColaborador = perfis.Itens.Single(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Colaborador);
+
+        // Cria um segundo perfil ("Recepcionista") que concede clientes.excluir e agenda.agendamentos.criar
+        var perfilRecep = await perfilSvc.CriarAsync(new CriarPerfilDto { Nome = "Recepcionista" });
+        await perfilSvc.DefinirPermissoesAsync(perfilRecep.Id, new DefinirPermissoesPerfilDto
         {
-            Nome = "João",
-            Email = "joao@barber.com",
-            SenhaProvisoria = "Senha123",
-            GrupoId = grupoBarbeiro.Id
+            CodigosPermissoes = [CatalogoPermissoes.ClientesExcluir, CatalogoPermissoes.AgendaAgendamentosCriar]
         });
 
-        var catalogo = await permissaoService.ListarCatalogoAsync();
-        var permCadastrarClientes = catalogo.Single(p => p.Codigo == "clientes.cadastrar");
-        var permAgendaLancar = catalogo.Single(p => p.Codigo == "agenda.lancar");
+        var criado = await usuarioSvc.CriarAsync(new CriarUsuarioBarbeariaDto
+        {
+            Nome = "Maria",
+            Email = "maria@salao.com",
+            SenhaProvisoria = "Senha123",
+            PerfilIds = [perfilColaborador.Id, perfilRecep.Id]
+        });
 
-        // Libera "clientes.cadastrar" (que o grupo Barbeiro não tem) e bloqueia "agenda.lancar" (que o grupo tem)
-        await permissaoService.SalvarExcecoesDoUsuarioAsync(criado.UsuarioEmpresaId, new SalvarExcecoesUsuarioDto
+        // Nega agenda.agendamentos.criar (que ambos os perfis concedem) e libera financeiro.visualizar (que nenhum concede)
+        await permSvc.SalvarExcecoesDoUsuarioAsync(criado.UsuarioEmpresaId, new SalvarExcecoesUsuarioDto
         {
             Excecoes =
             [
-                new ItemExcecaoPermissaoDto { PermissaoId = permCadastrarClientes.Id, Permitido = true },
-                new ItemExcecaoPermissaoDto { PermissaoId = permAgendaLancar.Id, Permitido = false }
+                new ItemExcecaoPermissaoDto { CodigoPermissao = CatalogoPermissoes.AgendaAgendamentosCriar, Concedida = false, Motivo = "Bloqueio temporário" },
+                new ItemExcecaoPermissaoDto { CodigoPermissao = CatalogoPermissoes.FinanceiroVisualizar, Concedida = true, Motivo = "Fechamento" }
             ]
         });
 
-        var (_, servPermJoao) = CriarServicos(db, usuarioId: criado.UsuarioId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Barbeiro);
+        var (_, permMaria, _) = CriarServicos(
+            db, usuarioId: criado.UsuarioId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Colaborador);
 
-        Assert.True(await servPermJoao.UsuarioAtualTemPermissaoAsync("clientes.cadastrar"));
-        Assert.False(await servPermJoao.UsuarioAtualTemPermissaoAsync("agenda.lancar"));
+        // Negação vence todos os perfis
+        Assert.False(await permMaria.UsuarioAtualTemPermissaoAsync(CatalogoPermissoes.AgendaAgendamentosCriar));
+        // União dos perfis (vem do perfil Recepcionista)
+        Assert.True(await permMaria.UsuarioAtualTemPermissaoAsync(CatalogoPermissoes.ClientesExcluir));
+        // Exceção concedida libera além dos perfis
+        Assert.True(await permMaria.UsuarioAtualTemPermissaoAsync(CatalogoPermissoes.FinanceiroVisualizar));
+
+        var efetivas = await permSvc.ListarPermissoesDoUsuarioAsync(criado.UsuarioEmpresaId);
+        Assert.Equal("ExcecaoNegada", efetivas.Single(e => e.Codigo == CatalogoPermissoes.AgendaAgendamentosCriar).Origem);
+        Assert.Equal("ExcecaoConcedida", efetivas.Single(e => e.Codigo == CatalogoPermissoes.FinanceiroVisualizar).Origem);
+        Assert.Equal("Perfil", efetivas.Single(e => e.Codigo == CatalogoPermissoes.ClientesExcluir).Origem);
     }
 
     [Fact]
-    public async Task BarbeiroSemPermissao_NaoPodeCadastrarUsuario_MasPodeSeReceberExcecao()
+    public async Task Proprietario_NaoPodeAcumularOutroPerfil_ENaoPodeInativarUltimo()
     {
         await using var db = CriarDb();
-        db.Empresas.Add(new Empresa { Id = 1, Nome = "B1", Slug = "b1", Ativa = true });
-        await db.SaveChangesAsync();
+        var (propId, propVinculoId) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 1);
 
-        var (propUsuarioSvc, propPermSvc) = CriarServicos(db, usuarioId: 99, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
-        var grupos = await propPermSvc.ListarGruposDaEmpresaAsync();
-        var grupoBarbeiro = grupos.Single(g => g.Nome == ConstantesAutenticacao.Papeis.Barbeiro);
+        var (usuarioSvc, _, perfilSvc) = CriarServicos(
+            db, usuarioId: propId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
 
-        var barbeiro = await propUsuarioSvc.CriarAsync(new CriarUsuarioBarbeariaDto
+        var perfis = await perfilSvc.ListarPaginadoAsync(new FiltroPerfilDto());
+        var perfilProp = perfis.Itens.Single(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario);
+        var perfilColab = perfis.Itens.Single(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Colaborador);
+
+        var exAcumular = await Assert.ThrowsAsync<AplicacaoExcecao>(() => usuarioSvc.CriarAsync(new CriarUsuarioBarbeariaDto
         {
-            Nome = "Barbeiro",
-            Email = "barbeiro@barber.com",
+            Nome = "Outro",
+            Email = "outro@salao.com",
             SenhaProvisoria = "Senha123",
-            GrupoId = grupoBarbeiro.Id
-        });
+            PerfilIds = [perfilProp.Id, perfilColab.Id]
+        }));
+        Assert.Equal(StatusCodes.Status400BadRequest, exAcumular.CodigoStatusHttp);
 
-        var (barbUsuarioSvc, _) = CriarServicos(db, usuarioId: barbeiro.UsuarioId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Barbeiro);
-
-        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => barbUsuarioSvc.ListarPaginadoAsync(new FiltroPaginadoDto()));
-        Assert.Equal(StatusCodes.Status403Forbidden, ex.CodigoStatusHttp);
-
-        // Concede exceção individual para "usuarios.gerenciar"
-        var catalogo = await propPermSvc.ListarCatalogoAsync();
-        var permUsuarios = catalogo.Single(p => p.Codigo == "usuarios.gerenciar");
-        await propPermSvc.SalvarExcecoesDoUsuarioAsync(barbeiro.UsuarioEmpresaId, new SalvarExcecoesUsuarioDto
+        var exUltimo = await Assert.ThrowsAsync<AplicacaoExcecao>(() => usuarioSvc.AtualizarAsync(propVinculoId, new AtualizarUsuarioBarbeariaDto
         {
-            Excecoes = [new ItemExcecaoPermissaoDto { PermissaoId = permUsuarios.Id, Permitido = true }]
+            Nome = "Dono",
+            Ativo = false
+        }));
+        Assert.Equal(StatusCodes.Status400BadRequest, exUltimo.CodigoStatusHttp);
+    }
+
+    [Fact]
+    public async Task ExcluirPerfilEmUso_DeveFalhar409()
+    {
+        await using var db = CriarDb();
+        var (propId, _) = await PrepararEmpresaComProprietarioAsync(db, empresaId: 1);
+
+        var (usuarioSvc, _, perfilSvc) = CriarServicos(
+            db, usuarioId: propId, empresaId: 1, papel: ConstantesAutenticacao.Papeis.Proprietario);
+
+        var custom = await perfilSvc.CriarAsync(new CriarPerfilDto { Nome = "Gerente" });
+
+        await usuarioSvc.CriarAsync(new CriarUsuarioBarbeariaDto
+        {
+            Nome = "Carlos",
+            Email = "carlos@salao.com",
+            SenhaProvisoria = "Senha123",
+            PerfilIds = [custom.Id]
         });
 
-        var lista = await barbUsuarioSvc.ListarPaginadoAsync(new FiltroPaginadoDto());
-        Assert.Single(lista.Itens);
+        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => perfilSvc.ExcluirAsync(custom.Id));
+        Assert.Equal(StatusCodes.Status409Conflict, ex.CodigoStatusHttp);
     }
 
     private static AppDbContext CriarDb()
@@ -157,7 +189,45 @@ public class UsuarioEPermissoesTests
         return new AppDbContext(opcoes);
     }
 
-    private static (UsuarioService UsuarioSvc, PermissaoService PermissaoSvc) CriarServicos(
+    private static async Task<(long UsuarioId, long UsuarioEmpresaId)> PrepararEmpresaComProprietarioAsync(AppDbContext db, long empresaId)
+    {
+        db.Empresas.Add(new Empresa { Id = empresaId, Nome = $"Estabelecimento {empresaId}", Slug = $"est-{empresaId}", Ativa = true });
+        var usuario = new Usuario
+        {
+            Nome = $"Proprietario {empresaId}",
+            Email = $"prop{empresaId}@salao.com",
+            HashSenha = "hash",
+            Ativo = true
+        };
+        db.Usuarios.Add(usuario);
+        await db.SaveChangesAsync();
+
+        var vinculo = new UsuarioEmpresa
+        {
+            UsuarioId = usuario.Id,
+            EmpresaId = empresaId,
+            Ativo = true
+        };
+        db.UsuarioEmpresas.Add(vinculo);
+        await db.SaveChangesAsync();
+
+        var (_, permSvc, perfilSvc) = CriarServicos(db, usuario.Id, empresaId, ConstantesAutenticacao.Papeis.Proprietario);
+        await permSvc.GarantirCatalogoEPerfisPadraoAsync(empresaId);
+        var perfis = await perfilSvc.ListarPaginadoAsync(new FiltroPerfilDto());
+        var perfilProp = perfis.Itens.Single(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario);
+
+        db.UsuarioPerfis.Add(new UsuarioPerfil
+        {
+            EmpresaId = empresaId,
+            UsuarioEmpresaId = vinculo.Id,
+            PerfilId = perfilProp.Id
+        });
+        await db.SaveChangesAsync();
+
+        return (usuario.Id, vinculo.Id);
+    }
+
+    private static (UsuarioService UsuarioSvc, PermissaoService PermissaoSvc, PerfilService PerfilSvc) CriarServicos(
         AppDbContext db,
         long usuarioId,
         long empresaId,
@@ -166,37 +236,13 @@ public class UsuarioEPermissoesTests
         var usuarioLogado = new UsuarioLogadoFalso(usuarioId, empresaId, papel);
         var usuarioRepo = new UsuarioRepository(db);
         var permRepo = new PermissaoRepository(db);
-        var permSvc = new PermissaoService(permRepo, usuarioRepo, usuarioLogado);
-        var usuarioSvc = new UsuarioService(usuarioRepo, permRepo, permSvc, usuarioLogado);
+        var perfilRepo = new PerfilRepository(db);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var permSvc = new PermissaoService(permRepo, perfilRepo, usuarioRepo, usuarioLogado, cache);
+        var perfilSvc = new PerfilService(perfilRepo, permRepo, permSvc, usuarioLogado);
+        var usuarioSvc = new UsuarioService(usuarioRepo, perfilRepo, permSvc, usuarioLogado);
 
-        return (usuarioSvc, permSvc);
-    }
-
-    [Fact]
-    public async Task ListarGruposDaEmpresaAsync_BarbeiroSemPermissao_DeveLancar403()
-    {
-        using var db = CriarDb();
-        var (_, permSvc) = CriarServicos(db, usuarioId: 99, empresaId: 1, papel: "Barbeiro");
-
-        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() => permSvc.ListarGruposDaEmpresaAsync());
-        Assert.Equal(403, ex.CodigoStatusHttp);
-    }
-
-    [Fact]
-    public async Task AtualizarPermissoesDoGrupoAsync_ComPermissaoInexistente_DeveLancar400()
-    {
-        using var db = CriarDb();
-        var (_, permSvc) = CriarServicos(db, usuarioId: 1, empresaId: 1, papel: "Proprietario");
-        var grupos = await permSvc.ListarGruposDaEmpresaAsync();
-        var grupoBarbeiro = grupos.First(g => g.Nome == "Barbeiro");
-
-        var ex = await Assert.ThrowsAsync<AplicacaoExcecao>(() =>
-            permSvc.AtualizarPermissoesDoGrupoAsync(grupoBarbeiro.Id, new AtualizarPermissoesGrupoDto
-            {
-                PermissaoIds = [999999]
-            }));
-
-        Assert.Equal(400, ex.CodigoStatusHttp);
+        return (usuarioSvc, permSvc, perfilSvc);
     }
 
     private sealed class UsuarioLogadoFalso(long usuarioId, long empresaId, string papel) : IUsuarioLogado

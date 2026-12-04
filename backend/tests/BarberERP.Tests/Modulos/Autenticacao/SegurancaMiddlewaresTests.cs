@@ -126,13 +126,27 @@ public class SegurancaMiddlewaresTests
 
         db.Empresas.Add(new Empresa { Id = 7, Nome = "Barbearia Dom Pedro", Slug = "dom-pedro", Ativa = true });
         db.Usuarios.Add(new Usuario { Id = 10, Nome = "Camila", Email = "camila@barber.com", HashSenha = "hash", Ativo = usuarioAtivo });
+        db.Perfis.Add(new BarberERP.Api.Modulos.Usuarios.Models.Perfil
+        {
+            Id = 1,
+            EmpresaId = 7,
+            Nome = "Proprietário",
+            Codigo = ConstantesAutenticacao.CodigosPerfil.Proprietario,
+            Sistema = true,
+            Ativo = true
+        });
         db.UsuarioEmpresas.Add(new UsuarioEmpresa
         {
             Id = 1,
             UsuarioId = 10,
             EmpresaId = 7,
-            Papel = ConstantesAutenticacao.Papeis.Proprietario,
             Ativo = vinculoAtivo
+        });
+        db.UsuarioPerfis.Add(new BarberERP.Api.Modulos.Usuarios.Models.UsuarioPerfil
+        {
+            EmpresaId = 7,
+            UsuarioEmpresaId = 1,
+            PerfilId = 1
         });
         db.Sessoes.Add(new Sessao
         {

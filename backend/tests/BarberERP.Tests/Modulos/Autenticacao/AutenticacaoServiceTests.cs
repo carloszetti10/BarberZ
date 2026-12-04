@@ -155,7 +155,7 @@ public class AutenticacaoServiceTests
             Id = 99,
             UsuarioId = 20, // Outro usuário!
             EmpresaId = 7,
-            Papel = "Barbeiro",
+            Papel = "Colaborador",
             HashToken = "outro-hash",
             CriadoEm = DateTime.UtcNow,
             UltimoAcessoEm = DateTime.UtcNow,

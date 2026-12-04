@@ -16,6 +16,7 @@ export interface AppShellProps {
   isMaster?: boolean;
   navGroups?: NavItem[][];
   onSelectItem?: (key: string, label: string) => void;
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
@@ -34,6 +35,7 @@ export function AppShell({
   isMaster = false,
   navGroups,
   onSelectItem,
+  onLogout,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -51,6 +53,7 @@ export function AppShell({
         onOpenMobileSidebar={() => setMobileOpen(true)}
         onToggleSidebarCollapse={() => setCollapsed((prev) => !prev)}
         onAction={(label) => onSelectItem?.(label.toLowerCase(), label)}
+        onLogout={onLogout}
       />
 
       <div className="flex flex-1 min-w-0">

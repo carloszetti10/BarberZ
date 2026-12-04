@@ -1,7 +1,7 @@
 namespace BarberERP.Api.Modulos.Usuarios.Models;
 
 /// <summary>
-/// Usuário das barbearias (Proprietário ou Barbeiro).
+/// Usuário dos estabelecimentos (Proprietário, Colaborador ou outros perfis).
 /// O Administrador Master do SaaS fica em outra tabela (administradores_sistema).
 /// </summary>
 public class Usuario

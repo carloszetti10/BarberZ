@@ -1,3 +1,4 @@
+using BarberERP.Api.Compartilhado.Autorizacao;
 using BarberERP.Api.Modulos.Usuarios.Dtos;
 using BarberERP.Api.Modulos.Usuarios.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,10 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace BarberERP.Api.Modulos.Usuarios.Controllers;
 
 /// <summary>
-/// Endpoints para gerenciar grupos de permissões e exceções individuais da barbearia (/api/permissoes).
+/// Endpoints para consultar o catálogo global de permissões e gerenciar exceções por usuário.
 /// </summary>
 [ApiController]
-[Route("api/permissoes")]
 [Authorize]
 public class PermissoesController : ControllerBase
 {
@@ -20,35 +20,24 @@ public class PermissoesController : ControllerBase
         _permissaoService = permissaoService;
     }
 
-    [HttpGet("catalogo")]
+    [HttpGet("api/permissoes")]
+    [RequerPermissao(CatalogoPermissoes.PerfisVisualizar)]
     public async Task<IActionResult> ListarCatalogoAsync()
     {
         var catalogo = await _permissaoService.ListarCatalogoAsync();
         return Ok(catalogo);
     }
 
-    [HttpGet("grupos")]
-    public async Task<IActionResult> ListarGruposAsync()
-    {
-        var grupos = await _permissaoService.ListarGruposDaEmpresaAsync();
-        return Ok(grupos);
-    }
-
-    [HttpPut("grupos/{grupoId:long}")]
-    public async Task<IActionResult> AtualizarGrupoAsync(long grupoId, [FromBody] AtualizarPermissoesGrupoDto dto)
-    {
-        await _permissaoService.AtualizarPermissoesDoGrupoAsync(grupoId, dto);
-        return NoContent();
-    }
-
-    [HttpGet("usuarios/{usuarioEmpresaId:long}")]
+    [HttpGet("api/usuarios/{usuarioEmpresaId:long}/permissoes")]
+    [RequerPermissao(CatalogoPermissoes.UsuariosVisualizar)]
     public async Task<IActionResult> ListarPermissoesUsuarioAsync(long usuarioEmpresaId)
     {
         var permissoes = await _permissaoService.ListarPermissoesDoUsuarioAsync(usuarioEmpresaId);
         return Ok(permissoes);
     }
 
-    [HttpPut("usuarios/{usuarioEmpresaId:long}")]
+    [HttpPut("api/usuarios/{usuarioEmpresaId:long}/permissoes")]
+    [RequerPermissao(CatalogoPermissoes.UsuariosPermissoesGerenciar)]
     public async Task<IActionResult> SalvarExcecoesUsuarioAsync(long usuarioEmpresaId, [FromBody] SalvarExcecoesUsuarioDto dto)
     {
         await _permissaoService.SalvarExcecoesDoUsuarioAsync(usuarioEmpresaId, dto);

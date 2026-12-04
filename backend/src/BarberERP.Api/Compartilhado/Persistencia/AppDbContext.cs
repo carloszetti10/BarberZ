@@ -15,7 +15,7 @@ namespace BarberERP.Api.Compartilhado.Persistencia;
 
 /// <summary>
 /// DbContext único do monólito modular.
-/// Aplica filtro global por EmpresaId quando há usuário de barbearia autenticado.
+/// Aplica filtro global por EmpresaId quando há usuário de estabelecimento autenticado.
 /// </summary>
 public class AppDbContext : DbContext
 {
@@ -42,9 +42,10 @@ public class AppDbContext : DbContext
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<UsuarioEmpresa> UsuarioEmpresas => Set<UsuarioEmpresa>();
-    public DbSet<GrupoPermissao> GruposPermissoes => Set<GrupoPermissao>();
+    public DbSet<Perfil> Perfis => Set<Perfil>();
     public DbSet<Permissao> Permissoes => Set<Permissao>();
-    public DbSet<GrupoPermissaoItem> GrupoPermissoes => Set<GrupoPermissaoItem>();
+    public DbSet<PerfilPermissao> PerfilPermissoes => Set<PerfilPermissao>();
+    public DbSet<UsuarioPerfil> UsuarioPerfis => Set<UsuarioPerfil>();
     public DbSet<UsuarioPermissao> UsuarioPermissoes => Set<UsuarioPermissao>();
 
     // Tabelas de Autenticação
@@ -61,9 +62,10 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyConfiguration(new EmpresaConfiguration());
         modelBuilder.ApplyConfiguration(new UsuarioConfiguration());
         modelBuilder.ApplyConfiguration(new UsuarioEmpresaConfiguration());
-        modelBuilder.ApplyConfiguration(new GrupoPermissaoConfiguration());
+        modelBuilder.ApplyConfiguration(new PerfilConfiguration());
         modelBuilder.ApplyConfiguration(new PermissaoConfiguration());
-        modelBuilder.ApplyConfiguration(new GrupoPermissaoItemConfiguration());
+        modelBuilder.ApplyConfiguration(new PerfilPermissaoConfiguration());
+        modelBuilder.ApplyConfiguration(new UsuarioPerfilConfiguration());
         modelBuilder.ApplyConfiguration(new UsuarioPermissaoConfiguration());
         modelBuilder.ApplyConfiguration(new SessaoConfiguration());
         modelBuilder.ApplyConfiguration(new TentativaLoginConfiguration());
@@ -73,10 +75,16 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<RegistroAuditoria>()
             .HasQueryFilter(a => !UsuarioEstaAutenticado || a.EmpresaId == EmpresaIdFiltro);
 
-        modelBuilder.Entity<GrupoPermissao>()
-            .HasQueryFilter(g => !UsuarioEstaAutenticado || g.EmpresaId == EmpresaIdFiltro);
+        modelBuilder.Entity<Perfil>()
+            .HasQueryFilter(p => !UsuarioEstaAutenticado || p.EmpresaId == EmpresaIdFiltro);
 
-        modelBuilder.Entity<GrupoPermissaoItem>()
-            .HasQueryFilter(gp => !UsuarioEstaAutenticado || gp.Grupo.EmpresaId == EmpresaIdFiltro);
+        modelBuilder.Entity<PerfilPermissao>()
+            .HasQueryFilter(pp => !UsuarioEstaAutenticado || pp.EmpresaId == EmpresaIdFiltro);
+
+        modelBuilder.Entity<UsuarioPerfil>()
+            .HasQueryFilter(up => !UsuarioEstaAutenticado || up.EmpresaId == EmpresaIdFiltro);
+
+        modelBuilder.Entity<UsuarioPermissao>()
+            .HasQueryFilter(up => !UsuarioEstaAutenticado || up.EmpresaId == EmpresaIdFiltro);
     }
 }

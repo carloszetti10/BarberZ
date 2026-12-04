@@ -4,6 +4,7 @@ using BarberERP.Api.Compartilhado.Excecoes;
 using BarberERP.Api.Modulos.Autenticacao.Dtos;
 using BarberERP.Api.Modulos.Autenticacao.Models;
 using BarberERP.Api.Modulos.Autenticacao.Repositories;
+using BarberERP.Api.Modulos.Usuarios.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,7 @@ public class AutenticacaoService : IAutenticacaoService
     private readonly IProvedorIdentidadeAutenticacao _identidade;
     private readonly IUsuarioLogado _usuarioLogado;
     private readonly OpcoesAutenticacao _opcoes;
+    private readonly IPermissaoService? _permissaoService;
     private readonly PasswordHasher<object> _passwordHasher = new();
 
     public AutenticacaoService(
@@ -32,13 +34,15 @@ public class AutenticacaoService : IAutenticacaoService
         IRastroSegurancaRepository rastroRepository,
         IProvedorIdentidadeAutenticacao identidade,
         IUsuarioLogado usuarioLogado,
-        IOptions<OpcoesAutenticacao> opcoes)
+        IOptions<OpcoesAutenticacao> opcoes,
+        IPermissaoService? permissaoService = null)
     {
         _sessaoRepository = sessaoRepository;
         _rastroRepository = rastroRepository;
         _identidade = identidade;
         _usuarioLogado = usuarioLogado;
         _opcoes = opcoes.Value;
+        _permissaoService = permissaoService;
     }
 
     public async Task<(RespostaLoginDto Resposta, string? TokenBrutoSessao)> EntrarAsync(
@@ -81,21 +85,22 @@ public class AutenticacaoService : IAutenticacaoService
                 empresaId: null,
                 nomeEmpresa: "Administração do Sistema",
                 papel: ConstantesAutenticacao.Papeis.AdmSistema,
+                perfis: new List<string> { "Administrador do Sistema" },
                 manterConectado: dadosLogin.ManterConectado,
                 enderecoIp,
                 agenteUsuario,
                 agora);
         }
 
-        // 4. Verifica em quais barbearias ativas o usuário (Proprietario ou Barbeiro) tem acesso.
+        // 4. Verifica em quais estabelecimentos ativos o usuário tem acesso.
         var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
         if (barbearias.Count == 0)
         {
             await RegistrarEventoAsync(usuario.UsuarioId, null, "LoginFalha", "SemBarbeariaAtiva", enderecoIp, agora);
-            throw new AplicacaoExcecao("Usuário não possui barbearia ativa vinculada.", StatusCodes.Status403Forbidden);
+            throw new AplicacaoExcecao("Usuário não possui estabelecimento ativo vinculado.", StatusCodes.Status403Forbidden);
         }
 
-        // 5. Se tem mais de uma barbearia e ainda não escolheu, devolve a lista para escolha.
+        // 5. Se tem mais de um estabelecimento e ainda não escolheu, devolve a lista para escolha.
         if (barbearias.Count > 1 && dadosLogin.EmpresaId == null)
         {
             var respostaSelecao = new RespostaLoginDto
@@ -106,14 +111,15 @@ public class AutenticacaoService : IAutenticacaoService
                 {
                     EmpresaId = b.EmpresaId,
                     NomeEmpresa = b.NomeEmpresa,
-                    Papel = b.Papel
+                    Papel = b.Papel,
+                    Perfis = b.Perfis
                 }).ToList()
             };
 
             return (respostaSelecao, null);
         }
 
-        // 6. Define a barbearia escolhida (ou a única disponível) e valida o vínculo.
+        // 6. Define o estabelecimento escolhido (ou o único disponível) e valida o vínculo.
         var barbeariaEscolhida = SelecionarBarbearia(barbearias, dadosLogin.EmpresaId);
 
         return await CriarSessaoLoginAsync(
@@ -121,6 +127,7 @@ public class AutenticacaoService : IAutenticacaoService
             barbeariaEscolhida.EmpresaId,
             barbeariaEscolhida.NomeEmpresa,
             barbeariaEscolhida.Papel,
+            barbeariaEscolhida.Perfis,
             dadosLogin.ManterConectado,
             enderecoIp,
             agenteUsuario,
@@ -132,6 +139,7 @@ public class AutenticacaoService : IAutenticacaoService
         long? empresaId,
         string nomeEmpresa,
         string papel,
+        List<string> perfis,
         bool manterConectado,
         string enderecoIp,
         string? agenteUsuario,
@@ -159,6 +167,10 @@ public class AutenticacaoService : IAutenticacaoService
         await _sessaoRepository.AdicionarAsync(novaSessao);
         await RegistrarEventoAsync(usuario.UsuarioId, empresaId, "LoginSucesso", "Login realizado", enderecoIp, agora);
 
+        var permissoes = (!ehAdmSistema && empresaId != null && _permissaoService != null)
+            ? await _permissaoService.ListarCodigosPermissoesEfetivasAsync(usuario.UsuarioId, empresaId.Value)
+            : new List<string>();
+
         var resposta = new RespostaLoginDto
         {
             LoginConcluido = true,
@@ -170,7 +182,11 @@ public class AutenticacaoService : IAutenticacaoService
                 Email = usuario.Email,
                 EmpresaId = empresaId,
                 NomeEmpresa = nomeEmpresa,
-                Papel = papel
+                Papel = papel,
+                EhAdmSistema = ehAdmSistema,
+                ExigeTrocaSenha = usuario.ExigeTrocaSenha,
+                Perfis = perfis,
+                Permissoes = permissoes
             }
         };
 
@@ -203,12 +219,22 @@ public class AutenticacaoService : IAutenticacaoService
 
         var empresaIdAtiva = ObterEmpresaIdOpcional();
         var nomeEmpresa = "Administração do Sistema";
+        var perfis = ehAdmSistema
+            ? new List<string> { "Administrador do Sistema" }
+            : new List<string>();
 
         if (empresaIdAtiva != null)
         {
             var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
-            nomeEmpresa = barbearias.FirstOrDefault(b => b.EmpresaId == empresaIdAtiva.Value)?.NomeEmpresa ?? string.Empty;
+            var vinculoAtivo = barbearias.FirstOrDefault(b => b.EmpresaId == empresaIdAtiva.Value);
+            nomeEmpresa = vinculoAtivo?.NomeEmpresa ?? string.Empty;
+            if (vinculoAtivo != null)
+                perfis = vinculoAtivo.Perfis;
         }
+
+        var permissoes = (!ehAdmSistema && empresaIdAtiva != null && _permissaoService != null)
+            ? await _permissaoService.ListarCodigosPermissoesEfetivasAsync(usuario.UsuarioId, empresaIdAtiva.Value)
+            : new List<string>();
 
         return new UsuarioAutenticadoDto
         {
@@ -217,7 +243,11 @@ public class AutenticacaoService : IAutenticacaoService
             Email = usuario.Email,
             EmpresaId = empresaIdAtiva,
             NomeEmpresa = nomeEmpresa,
-            Papel = _usuarioLogado.Papel
+            Papel = _usuarioLogado.Papel,
+            EhAdmSistema = ehAdmSistema,
+            ExigeTrocaSenha = usuario.ExigeTrocaSenha,
+            Perfis = perfis,
+            Permissoes = permissoes
         };
     }
 

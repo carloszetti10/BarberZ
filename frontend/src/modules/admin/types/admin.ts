@@ -1,33 +1,33 @@
-export type StatusEmpresa = "Ativa" | "Suspensa";
-
-export type PlanoEmpresa = "Plano Essencial" | "Plano Pro" | "Multi-unidade";
-
 export interface EmpresaMaster {
-  id: string;
+  id: number;
   nome: string;
-  cnpj: string;
-  cidade: string;
-  responsavel: string;
-  email: string;
-  plano: PlanoEmpresa;
-  status: StatusEmpresa;
-  corPrimaria: string;
+  slug: string;
+  fusoHorario: string;
+  ativa: boolean;
+  planoId?: number | null;
+  dataVencimento?: string | null;
+  criadoEm: string;
+  responsavelNome?: string | null;
+  responsavelEmail?: string | null;
+  totalUsuarios: number;
 }
 
-export type StatusUsuarioMaster = "Ativo" | "Inativo";
-
 export interface UsuarioMasterItem {
-  id: string;
+  usuarioEmpresaId: number;
+  usuarioId: number;
+  empresaId: number;
   nome: string;
   email: string;
+  telefone?: string | null;
   empresa: string;
   perfil: string;
-  status: StatusUsuarioMaster;
+  ativo: boolean;
 }
 
 export interface PainelGerencialDados {
   empresas: EmpresaMaster[];
   usuarios: UsuarioMasterItem[];
-  receitaMensal: string;
-  acessosHoje: number;
+  totalEmpresas: number;
+  empresasAtivas: number;
+  totalUsuarios: number;
 }

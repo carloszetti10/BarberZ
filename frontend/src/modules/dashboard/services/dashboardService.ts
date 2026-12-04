@@ -1,29 +1,23 @@
 import type { DashboardResumo } from "../types/dashboard";
 
-const dadosIniciaisDashboard: DashboardResumo = {
-  usuario: {
-    nomeUsuario: "Camila Duarte",
-    email: "camila@barbeariadompedro.com.br",
-    nomeEmpresa: "Barbearia Dom Pedro",
-    papel: "Proprietario",
-    corPrimaria: null, // Null mantém o azul padrão (#163A66); cada empresa pode definir sua corPrimaria.
-  },
+const resumoBaseDashboard: DashboardResumo = {
   indicadores: [
     {
       titulo: "Agendamentos de hoje",
-      valor: "19",
+      valor: "—",
+      detalhe: "Módulo em implantação",
       icone: "calendar",
     },
     {
       titulo: "Faturamento do dia",
-      valor: "R$ 1.485,00",
-      detalhe: "12 comandas",
+      valor: "—",
+      detalhe: "Módulo em implantação",
       icone: "banknote",
     },
     {
       titulo: "Clientes novos na semana",
-      valor: "8",
-      detalhe: "3 retornos",
+      valor: "—",
+      detalhe: "Módulo em implantação",
       icone: "user-plus",
     },
   ],
@@ -47,7 +41,6 @@ const dadosIniciaisDashboard: DashboardResumo = {
 
 export const dashboardService = {
   async obterResumo(): Promise<DashboardResumo> {
-    // Quando houver endpoint de dashboard na API, substituir por apiFetch<DashboardResumo>(...).
-    return dadosIniciaisDashboard;
+    return resumoBaseDashboard;
   },
 };

@@ -1,5 +1,3 @@
-import type { UsuarioSessao } from "@/types/common";
-
 export type DashboardIconName =
   | "calendar"
   | "banknote"
@@ -25,7 +23,6 @@ export interface AtalhoMenuRapido {
 }
 
 export interface DashboardResumo {
-  usuario: UsuarioSessao;
   indicadores: IndicadorResumo[];
   atalhos: AtalhoMenuRapido[];
 }

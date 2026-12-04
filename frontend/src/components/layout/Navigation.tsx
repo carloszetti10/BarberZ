@@ -23,6 +23,7 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   emphasize?: boolean;
+  permissao?: string;
 }
 
 export const navigationGroups: NavItem[][] = [
@@ -51,10 +52,17 @@ export const navigationGroups: NavItem[][] = [
     },
     { key: "clientes", label: "Clientes", href: "#clientes", icon: Users },
     {
-      key: "profissionais",
-      label: "Profissionais",
-      href: "#profissionais",
+      key: "colaboradores",
+      label: "Colaboradores",
+      href: "#colaboradores",
       icon: IdCard,
+    },
+    {
+      key: "usuarios",
+      label: "Usuários e permissões",
+      href: "/usuarios",
+      icon: ShieldCheck,
+      permissao: "usuarios.visualizar",
     },
     {
       key: "servicos",

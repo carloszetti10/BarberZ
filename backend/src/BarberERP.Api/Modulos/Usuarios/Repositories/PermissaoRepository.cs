@@ -13,88 +13,86 @@ public class PermissaoRepository : IPermissaoRepository
         _context = context;
     }
 
-    public async Task<List<Permissao>> ListarTodasPermissoesAsync() =>
+    public async Task<List<Permissao>> ListarPermissoesAtivasAsync() =>
         await _context.Permissoes
+            .Where(p => p.Ativo)
             .OrderBy(p => p.Modulo)
             .ThenBy(p => p.Nome)
             .ToListAsync();
 
-    public async Task GarantirCatalogoPermissoesAsync(List<Permissao> permissoesPadrao)
+    public async Task SincronizarCatalogoPermissoesAsync(IEnumerable<Permissao> permissoesCatalogo)
     {
-        var codigosExistentes = await _context.Permissoes
-            .Select(p => p.Codigo)
-            .ToListAsync();
+        var definicoes = permissoesCatalogo.ToList();
+        var codigosCatalogo = definicoes.Select(d => d.Codigo).ToHashSet();
 
-        var novas = permissoesPadrao
-            .Where(p => !codigosExistentes.Contains(p.Codigo))
-            .ToList();
+        var existentes = await _context.Permissoes.ToListAsync();
+        var porCodigo = existentes.ToDictionary(p => p.Codigo, StringComparer.OrdinalIgnoreCase);
+        var alterou = false;
 
-        if (novas.Count > 0)
+        foreach (var def in definicoes)
         {
-            await _context.Permissoes.AddRangeAsync(novas);
-            await _context.SaveChangesAsync();
+            if (porCodigo.TryGetValue(def.Codigo, out var existente))
+            {
+                if (existente.Nome != def.Nome || existente.Modulo != def.Modulo || existente.Descricao != def.Descricao || !existente.Ativo)
+                {
+                    existente.Nome = def.Nome;
+                    existente.Modulo = def.Modulo;
+                    existente.Descricao = def.Descricao;
+                    existente.Ativo = true;
+                    alterou = true;
+                }
+            }
+            else
+            {
+                await _context.Permissoes.AddAsync(new Permissao
+                {
+                    Codigo = def.Codigo,
+                    Nome = def.Nome,
+                    Modulo = def.Modulo,
+                    Descricao = def.Descricao,
+                    Ativo = true
+                });
+                alterou = true;
+            }
         }
+
+        foreach (var existente in existentes.Where(p => !codigosCatalogo.Contains(p.Codigo) && p.Ativo))
+        {
+            existente.Ativo = false;
+            alterou = true;
+        }
+
+        if (alterou)
+            await _context.SaveChangesAsync();
     }
 
-    public async Task<List<GrupoPermissao>> ListarGruposDaEmpresaAsync(long empresaId) =>
-        await _context.GruposPermissoes
-            .Where(g => g.EmpresaId == empresaId)
-            .OrderBy(g => g.Nome)
-            .ToListAsync();
-
-    public async Task<GrupoPermissao?> ObterGrupoPorIdAsync(long grupoId, long empresaId) =>
-        await _context.GruposPermissoes
-            .FirstOrDefaultAsync(g => g.Id == grupoId && g.EmpresaId == empresaId);
-
-    public async Task<GrupoPermissao> AdicionarGrupoAsync(GrupoPermissao grupo)
-    {
-        await _context.GruposPermissoes.AddAsync(grupo);
-        await _context.SaveChangesAsync();
-        return grupo;
-    }
-
-    public async Task<List<long>> ListarPermissaoIdsDoGrupoAsync(long grupoId) =>
-        await _context.GrupoPermissoes
-            .Where(gp => gp.GrupoId == grupoId)
-            .Select(gp => gp.PermissaoId)
-            .ToListAsync();
-
-    public async Task AtualizarPermissoesDoGrupoAsync(long grupoId, List<long> permissaoIds)
-    {
-        var atuais = await _context.GrupoPermissoes
-            .Where(gp => gp.GrupoId == grupoId)
-            .ToListAsync();
-
-        _context.GrupoPermissoes.RemoveRange(atuais);
-
-        var novos = permissaoIds
-            .Distinct()
-            .Select(id => new GrupoPermissaoItem { GrupoId = grupoId, PermissaoId = id });
-
-        await _context.GrupoPermissoes.AddRangeAsync(novos);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task<List<UsuarioPermissao>> ListarExcecoesDoUsuarioAsync(long usuarioEmpresaId) =>
+    public async Task<List<UsuarioPermissao>> ListarExcecoesDoUsuarioAsync(long usuarioEmpresaId, long empresaId) =>
         await _context.UsuarioPermissoes
-            .Where(up => up.UsuarioEmpresaId == usuarioEmpresaId)
+            .IgnoreQueryFilters()
+            .Where(up => up.UsuarioEmpresaId == usuarioEmpresaId && up.EmpresaId == empresaId)
             .ToListAsync();
 
     public async Task SalvarExcecoesDoUsuarioAsync(
         long usuarioEmpresaId,
-        List<(long PermissaoId, bool Permitido)> excecoes)
+        long empresaId,
+        List<(long PermissaoId, bool Concedida, string? Motivo)> excecoes)
     {
         var atuais = await _context.UsuarioPermissoes
-            .Where(up => up.UsuarioEmpresaId == usuarioEmpresaId)
+            .IgnoreQueryFilters()
+            .Where(up => up.UsuarioEmpresaId == usuarioEmpresaId && up.EmpresaId == empresaId)
             .ToListAsync();
 
         _context.UsuarioPermissoes.RemoveRange(atuais);
 
+        var agora = DateTime.UtcNow;
         var novas = excecoes.Select(e => new UsuarioPermissao
         {
+            EmpresaId = empresaId,
             UsuarioEmpresaId = usuarioEmpresaId,
             PermissaoId = e.PermissaoId,
-            Permitido = e.Permitido
+            Concedida = e.Concedida,
+            Motivo = e.Motivo,
+            CriadoEm = agora
         });
 
         await _context.UsuarioPermissoes.AddRangeAsync(novas);

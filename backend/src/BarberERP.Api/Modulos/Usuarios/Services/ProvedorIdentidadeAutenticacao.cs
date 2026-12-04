@@ -1,5 +1,7 @@
+using BarberERP.Api.Compartilhado.Autenticacao;
 using BarberERP.Api.Modulos.AdminSistema.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Services;
+using BarberERP.Api.Modulos.Usuarios.Models;
 using BarberERP.Api.Modulos.Usuarios.Repositories;
 
 namespace BarberERP.Api.Modulos.Usuarios.Services;
@@ -24,7 +26,6 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
     {
         var emailNormalizado = email.Trim().ToLowerInvariant();
 
-        // Verifica primeiro na tabela isolada de Administradores Master.
         var adm = await _admRepository.ObterPorEmailAsync(emailNormalizado);
         if (adm != null)
         {
@@ -35,6 +36,7 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
                 Email = adm.Email,
                 HashSenha = adm.HashSenha,
                 EhAdmSistema = true,
+                ExigeTrocaSenha = adm.ExigeTrocaSenha,
                 Ativo = adm.Ativo
             };
         }
@@ -50,6 +52,7 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
             Email = usuario.Email,
             HashSenha = usuario.HashSenha,
             EhAdmSistema = false,
+            ExigeTrocaSenha = usuario.ExigeTrocaSenha,
             Ativo = usuario.Ativo
         };
     }
@@ -69,6 +72,7 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
                 Email = adm.Email,
                 HashSenha = adm.HashSenha,
                 EhAdmSistema = true,
+                ExigeTrocaSenha = adm.ExigeTrocaSenha,
                 Ativo = adm.Ativo
             };
         }
@@ -84,6 +88,7 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
             Email = usuario.Email,
             HashSenha = usuario.HashSenha,
             EhAdmSistema = false,
+            ExigeTrocaSenha = usuario.ExigeTrocaSenha,
             Ativo = usuario.Ativo
         };
     }
@@ -91,27 +96,13 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
     public async Task<List<VinculoBarbeariaDto>> ListarBarbeariasAtivasDoUsuarioAsync(long usuarioId)
     {
         var vinculos = await _usuarioRepository.ListarVinculosAtivosAsync(usuarioId);
-
-        return vinculos.Select(v => new VinculoBarbeariaDto
-        {
-            EmpresaId = v.EmpresaId,
-            NomeEmpresa = v.Empresa.Nome,
-            Papel = v.Papel
-        }).ToList();
+        return vinculos.Select(ParaVinculoDto).ToList();
     }
 
     public async Task<VinculoBarbeariaDto?> ValidarAcessoSessaoAsync(long usuarioId, long empresaId)
     {
         var vinculo = await _usuarioRepository.ObterVinculoAtivoAsync(usuarioId, empresaId);
-        if (vinculo == null)
-            return null;
-
-        return new VinculoBarbeariaDto
-        {
-            EmpresaId = vinculo.EmpresaId,
-            NomeEmpresa = vinculo.Empresa.Nome,
-            Papel = vinculo.Papel
-        };
+        return vinculo == null ? null : ParaVinculoDto(vinculo);
     }
 
     public async Task<bool> ValidarAdmSistemaAtivoAsync(long admId)
@@ -141,5 +132,26 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
         usuario.HashSenha = novoHashSenha;
         usuario.ExigeTrocaSenha = false;
         await _usuarioRepository.AtualizarAsync(usuario);
+    }
+
+    private static VinculoBarbeariaDto ParaVinculoDto(UsuarioEmpresa v)
+    {
+        var perfisAtivos = v.Perfis
+            .Where(up => up.Perfil != null && up.Perfil.Ativo)
+            .Select(up => up.Perfil)
+            .ToList();
+
+        var ehProprietario = perfisAtivos.Any(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario);
+        var papel = ehProprietario
+            ? ConstantesAutenticacao.Papeis.Proprietario
+            : ConstantesAutenticacao.Papeis.Colaborador;
+
+        return new VinculoBarbeariaDto
+        {
+            EmpresaId = v.EmpresaId,
+            NomeEmpresa = v.Empresa.Nome,
+            Papel = papel,
+            Perfis = perfisAtivos.Select(p => p.Nome).OrderBy(n => n).ToList()
+        };
     }
 }

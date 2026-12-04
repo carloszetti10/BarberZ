@@ -1,164 +1,194 @@
 using BarberERP.Api.Compartilhado.Autenticacao;
+using BarberERP.Api.Compartilhado.Autorizacao;
 using BarberERP.Api.Compartilhado.Contexto;
 using BarberERP.Api.Compartilhado.Excecoes;
 using BarberERP.Api.Modulos.Usuarios.Dtos;
 using BarberERP.Api.Modulos.Usuarios.Models;
 using BarberERP.Api.Modulos.Usuarios.Repositories;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace BarberERP.Api.Modulos.Usuarios.Services;
 
 /// <summary>
-/// Gerencia os grupos padrão (Proprietario e Barbeiro), suas permissões e exceções individuais.
+/// Avalia permissões efetivas (Proprietário -> Exceção Negada -> Exceção Concedida -> União dos Perfis)
+/// e gerencia exceções individuais por vínculo com cache em memória.
 /// </summary>
 public class PermissaoService : IPermissaoService
 {
+    private static readonly TimeSpan DuracaoCache = TimeSpan.FromMinutes(5);
+
     private readonly IPermissaoRepository _permissaoRepository;
+    private readonly IPerfilRepository _perfilRepository;
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly IUsuarioLogado _usuarioLogado;
+    private readonly IMemoryCache _cache;
 
     public PermissaoService(
         IPermissaoRepository permissaoRepository,
+        IPerfilRepository perfilRepository,
         IUsuarioRepository usuarioRepository,
-        IUsuarioLogado usuarioLogado)
+        IUsuarioLogado usuarioLogado,
+        IMemoryCache cache)
     {
         _permissaoRepository = permissaoRepository;
+        _perfilRepository = perfilRepository;
         _usuarioRepository = usuarioRepository;
         _usuarioLogado = usuarioLogado;
+        _cache = cache;
+    }
+
+    public async Task GarantirCatalogoEPerfisPadraoAsync(long empresaId)
+    {
+        await SincronizarCatalogoAsync();
+
+        var existentes = await _perfilRepository.ListarTodosDaEmpresaAsync(empresaId);
+        if (existentes.Count > 0)
+            return;
+
+        var catalogo = await _permissaoRepository.ListarPermissoesAtivasAsync();
+
+        var perfilProprietario = await _perfilRepository.AdicionarAsync(new Perfil
+        {
+            EmpresaId = empresaId,
+            Nome = "Proprietário",
+            Descricao = "Acesso completo ao estabelecimento",
+            Codigo = ConstantesAutenticacao.CodigosPerfil.Proprietario,
+            Sistema = true,
+            Ativo = true,
+            CriadoEm = DateTime.UtcNow
+        });
+
+        await _perfilRepository.AtualizarPermissoesDoPerfilAsync(
+            perfilProprietario.Id,
+            empresaId,
+            catalogo.Select(p => p.Id).ToList());
+
+        var perfilColaborador = await _perfilRepository.AdicionarAsync(new Perfil
+        {
+            EmpresaId = empresaId,
+            Nome = "Colaborador",
+            Descricao = "Perfil padrão de colaboradores do estabelecimento",
+            Codigo = ConstantesAutenticacao.CodigosPerfil.Colaborador,
+            Sistema = true,
+            Ativo = true,
+            CriadoEm = DateTime.UtcNow
+        });
+
+        var idsColaborador = catalogo
+            .Where(p => CatalogoPermissoes.PadraoColaborador.Contains(p.Codigo))
+            .Select(p => p.Id)
+            .ToList();
+
+        await _perfilRepository.AtualizarPermissoesDoPerfilAsync(
+            perfilColaborador.Id,
+            empresaId,
+            idsColaborador);
     }
 
     public async Task<List<PermissaoSistemaDto>> ListarCatalogoAsync()
     {
-        await ExigirAlgumaPermissaoAsync("permissoes.gerenciar", "usuarios.gerenciar");
-        await GarantirCatalogoNoBancoAsync();
-        var lista = await _permissaoRepository.ListarTodasPermissoesAsync();
+        await SincronizarCatalogoAsync();
+        var lista = await _permissaoRepository.ListarPermissoesAtivasAsync();
 
         return lista.Select(p => new PermissaoSistemaDto
         {
             Id = p.Id,
             Codigo = p.Codigo,
             Nome = p.Nome,
-            Modulo = p.Modulo
+            Modulo = p.Modulo,
+            Descricao = p.Descricao
         }).ToList();
-    }
-
-    public async Task<List<GrupoPermissaoDto>> ListarGruposDaEmpresaAsync()
-    {
-        await ExigirAlgumaPermissaoAsync("permissoes.gerenciar", "usuarios.gerenciar");
-
-        var empresaId = _usuarioLogado.EmpresaId;
-        await GarantirCatalogoNoBancoAsync();
-        await GarantirGruposPadraoAsync(empresaId);
-
-        var grupos = await _permissaoRepository.ListarGruposDaEmpresaAsync(empresaId);
-        var resultado = new List<GrupoPermissaoDto>();
-
-        foreach (var grupo in grupos)
-        {
-            var ids = await _permissaoRepository.ListarPermissaoIdsDoGrupoAsync(grupo.Id);
-            resultado.Add(new GrupoPermissaoDto
-            {
-                Id = grupo.Id,
-                Nome = grupo.Nome,
-                PermissaoIds = ids
-            });
-        }
-
-        return resultado;
-    }
-
-    public async Task AtualizarPermissoesDoGrupoAsync(long grupoId, AtualizarPermissoesGrupoDto dto)
-    {
-        await ExigirPermissaoAsync("permissoes.gerenciar");
-
-        var grupo = await _permissaoRepository.ObterGrupoPorIdAsync(grupoId, _usuarioLogado.EmpresaId);
-        if (grupo == null)
-            throw AplicacaoExcecao.NaoEncontrado("Grupo de permissões não encontrado.");
-
-        await ValidarPermissoesExistentesAsync(dto.PermissaoIds);
-
-        await _permissaoRepository.AtualizarPermissoesDoGrupoAsync(grupo.Id, dto.PermissaoIds);
     }
 
     public async Task<List<PermissaoEfetivaUsuarioDto>> ListarPermissoesDoUsuarioAsync(long usuarioEmpresaId)
     {
-        await ExigirPermissaoAsync("permissoes.gerenciar");
-        await GarantirCatalogoNoBancoAsync();
+        await SincronizarCatalogoAsync();
 
         var vinculo = await _usuarioRepository.ObterVinculoPorIdAsync(usuarioEmpresaId, _usuarioLogado.EmpresaId);
         if (vinculo == null)
-            throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado nesta barbearia.");
+            throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado neste estabelecimento.");
 
-        var catalogo = await _permissaoRepository.ListarTodasPermissoesAsync();
-        var idsDoGrupo = vinculo.GrupoId != null
-            ? await _permissaoRepository.ListarPermissaoIdsDoGrupoAsync(vinculo.GrupoId.Value)
-            : new List<long>();
+        return await CalcularPermissoesEfetivasAsync(vinculo);
+    }
 
-        var excecoes = await _permissaoRepository.ListarExcecoesDoUsuarioAsync(vinculo.Id);
+    public async Task<List<string>> ListarCodigosPermissoesEfetivasAsync(long usuarioId, long empresaId)
+    {
+        var chave = ObterChaveCache(empresaId, usuarioId);
+        if (_cache.TryGetValue<HashSet<string>>(chave, out var cached) && cached != null)
+            return cached.OrderBy(c => c).ToList();
 
-        return catalogo.Select(p =>
-        {
-            var excecao = excecoes.FirstOrDefault(e => e.PermissaoId == p.Id);
-            return new PermissaoEfetivaUsuarioDto
-            {
-                PermissaoId = p.Id,
-                Codigo = p.Codigo,
-                Nome = p.Nome,
-                Modulo = p.Modulo,
-                PermitidoNoGrupo = idsDoGrupo.Contains(p.Id),
-                ExcecaoIndividual = excecao?.Permitido
-            };
-        }).ToList();
+        var vinculo = await _usuarioRepository.ObterVinculoAtivoAsync(usuarioId, empresaId);
+        if (vinculo == null)
+            return new List<string>();
+
+        var efetivas = await CalcularPermissoesEfetivasAsync(vinculo);
+        var conjunto = efetivas
+            .Where(e => e.Concedida)
+            .Select(e => e.Codigo)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        _cache.Set(chave, conjunto, DuracaoCache);
+        return conjunto.OrderBy(c => c).ToList();
     }
 
     public async Task SalvarExcecoesDoUsuarioAsync(long usuarioEmpresaId, SalvarExcecoesUsuarioDto dto)
     {
-        await ExigirPermissaoAsync("permissoes.gerenciar");
+        await SincronizarCatalogoAsync();
 
-        var vinculo = await _usuarioRepository.ObterVinculoPorIdAsync(usuarioEmpresaId, _usuarioLogado.EmpresaId);
+        var empresaId = _usuarioLogado.EmpresaId;
+        var vinculo = await _usuarioRepository.ObterVinculoPorIdAsync(usuarioEmpresaId, empresaId);
         if (vinculo == null)
-            throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado nesta barbearia.");
+            throw AplicacaoExcecao.NaoEncontrado("Usuário não encontrado neste estabelecimento.");
 
-        // Mantém apenas os itens em que foi definida uma exceção explícita (true ou false).
-        var excecoesParaSalvar = dto.Excecoes
-            .Where(e => e.Permitido.HasValue)
-            .Select(e => (e.PermissaoId, e.Permitido!.Value))
-            .ToList();
+        if (vinculo.UsuarioId == _usuarioLogado.UsuarioId)
+            throw new AplicacaoExcecao("Você não pode alterar suas próprias exceções de permissão.", StatusCodes.Status403Forbidden);
 
-        await ValidarPermissoesExistentesAsync(excecoesParaSalvar.Select(e => e.PermissaoId));
+        var ehProprietarioAlvo = vinculo.Perfis.Any(up =>
+            up.Perfil.Ativo && up.Perfil.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario);
 
-        await _permissaoRepository.SalvarExcecoesDoUsuarioAsync(vinculo.Id, excecoesParaSalvar);
+        if (ehProprietarioAlvo)
+            throw AplicacaoExcecao.DadoInvalido("Exceções individuais não se aplicam ao perfil Proprietário.");
+
+        var catalogo = await _permissaoRepository.ListarPermissoesAtivasAsync();
+        var porCodigo = catalogo.ToDictionary(p => p.Codigo, StringComparer.OrdinalIgnoreCase);
+
+        // Sem escalada de privilégio: quem concede exceção só pode conceder o que ele mesmo possui.
+        var permissoesAtuais = (await ListarCodigosPermissoesEfetivasAsync(_usuarioLogado.UsuarioId, empresaId))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var excecoesParaSalvar = new List<(long PermissaoId, bool Concedida, string? Motivo)>();
+        foreach (var item in dto.Excecoes.Where(e => e.Concedida.HasValue))
+        {
+            if (!porCodigo.TryGetValue(item.CodigoPermissao, out var permissao))
+                throw AplicacaoExcecao.DadoInvalido($"Permissão '{item.CodigoPermissao}' inválida.");
+
+            if (item.Concedida == true && !permissoesAtuais.Contains(permissao.Codigo))
+                throw new AplicacaoExcecao(
+                    $"Você não pode conceder a permissão '{permissao.Codigo}' porque não a possui.",
+                    StatusCodes.Status403Forbidden);
+
+            excecoesParaSalvar.Add((permissao.Id, item.Concedida!.Value, item.Motivo?.Trim()));
+        }
+
+        await _permissaoRepository.SalvarExcecoesDoUsuarioAsync(vinculo.Id, empresaId, excecoesParaSalvar);
+        InvalidarCacheUsuario(empresaId, vinculo.UsuarioId);
     }
 
     public async Task<bool> UsuarioAtualTemPermissaoAsync(string codigoPermissao)
     {
-        if (_usuarioLogado.Papel == ConstantesAutenticacao.Papeis.Proprietario)
-            return true;
+        if (!_usuarioLogado.EstaAutenticado)
+            return false;
 
         if (_usuarioLogado.Papel == ConstantesAutenticacao.Papeis.AdmSistema)
             return false;
 
-        var vinculo = await _usuarioRepository.ObterVinculoAtivoAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId);
-        if (vinculo == null)
-            return false;
+        var chave = ObterChaveCache(_usuarioLogado.EmpresaId, _usuarioLogado.UsuarioId);
+        if (_cache.TryGetValue<HashSet<string>>(chave, out var cached) && cached != null)
+            return cached.Contains(codigoPermissao);
 
-        var catalogo = await _permissaoRepository.ListarTodasPermissoesAsync();
-        var permissao = catalogo.FirstOrDefault(p => p.Codigo == codigoPermissao);
-        if (permissao == null)
-            return false;
-
-        // 1. Exceção individual tem prioridade sobre o grupo.
-        var excecoes = await _permissaoRepository.ListarExcecoesDoUsuarioAsync(vinculo.Id);
-        var excecao = excecoes.FirstOrDefault(e => e.PermissaoId == permissao.Id);
-        if (excecao != null)
-            return excecao.Permitido;
-
-        // 2. Sem exceção individual, segue o grupo do usuário.
-        if (vinculo.GrupoId == null)
-            return false;
-
-        var idsGrupo = await _permissaoRepository.ListarPermissaoIdsDoGrupoAsync(vinculo.GrupoId.Value);
-        return idsGrupo.Contains(permissao.Id);
+        var codigos = await ListarCodigosPermissoesEfetivasAsync(_usuarioLogado.UsuarioId, _usuarioLogado.EmpresaId);
+        return codigos.Contains(codigoPermissao, StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task ExigirPermissaoAsync(string codigoPermissao)
@@ -168,83 +198,119 @@ public class PermissaoService : IPermissaoService
             throw new AplicacaoExcecao("Você não tem permissão para executar esta operação.", StatusCodes.Status403Forbidden);
     }
 
-    private async Task ExigirAlgumaPermissaoAsync(params string[] codigosPermissao)
+    public void InvalidarCacheUsuario(long empresaId, long usuarioId)
     {
-        foreach (var codigo in codigosPermissao)
+        _cache.Remove(ObterChaveCache(empresaId, usuarioId));
+    }
+
+    public void InvalidarCacheEmpresa(long empresaId)
+    {
+        var chaveVersao = ObterChaveVersaoEmpresa(empresaId);
+        var versaoAtual = _cache.Get<long>(chaveVersao);
+        _cache.Set(chaveVersao, versaoAtual + 1, TimeSpan.FromDays(1));
+    }
+
+    private async Task<List<PermissaoEfetivaUsuarioDto>> CalcularPermissoesEfetivasAsync(UsuarioEmpresa vinculo)
+    {
+        await SincronizarCatalogoAsync();
+        var catalogo = await _permissaoRepository.ListarPermissoesAtivasAsync();
+
+        var perfisAtivos = vinculo.Perfis
+            .Where(up => up.Perfil.Ativo)
+            .Select(up => up.Perfil)
+            .ToList();
+
+        var ehProprietario = perfisAtivos.Any(p => p.Codigo == ConstantesAutenticacao.CodigosPerfil.Proprietario);
+        var codigosPorPerfil = await _perfilRepository.ListarCodigosPermissoesPorPerfisAsync(
+            perfisAtivos.Select(p => p.Id),
+            vinculo.EmpresaId);
+
+        var excecoes = await _permissaoRepository.ListarExcecoesDoUsuarioAsync(vinculo.Id, vinculo.EmpresaId);
+        var excecaoPorPermissaoId = excecoes.ToDictionary(e => e.PermissaoId);
+
+        var resultado = new List<PermissaoEfetivaUsuarioDto>(catalogo.Count);
+
+        foreach (var perm in catalogo)
         {
-            if (await UsuarioAtualTemPermissaoAsync(codigo))
-                return;
+            var perfisQueConcedem = perfisAtivos
+                .Where(p => codigosPorPerfil.TryGetValue(p.Id, out var cods) && cods.Contains(perm.Codigo))
+                .Select(p => p.Nome)
+                .ToList();
+
+            excecaoPorPermissaoId.TryGetValue(perm.Id, out var excecao);
+
+            bool concedida;
+            string origem;
+
+            if (ehProprietario)
+            {
+                // Regra 2: Proprietário tem acesso total; exceções são ignoradas.
+                concedida = true;
+                origem = "Proprietario";
+            }
+            else if (excecao is { Concedida: false })
+            {
+                // Regra 3: Exceção negada vence todos os perfis.
+                concedida = false;
+                origem = "ExcecaoNegada";
+            }
+            else if (excecao is { Concedida: true })
+            {
+                // Regra 4: Exceção concedida libera além dos perfis.
+                concedida = true;
+                origem = "ExcecaoConcedida";
+            }
+            else if (perfisQueConcedem.Count > 0)
+            {
+                // Regra 5: União das permissões dos perfis ativos.
+                concedida = true;
+                origem = "Perfil";
+            }
+            else
+            {
+                // Regra 6: Negar por padrão.
+                concedida = false;
+                origem = "Negada";
+            }
+
+            resultado.Add(new PermissaoEfetivaUsuarioDto
+            {
+                PermissaoId = perm.Id,
+                Codigo = perm.Codigo,
+                Nome = perm.Nome,
+                Modulo = perm.Modulo,
+                Descricao = perm.Descricao,
+                Concedida = concedida,
+                Origem = origem,
+                Perfis = perfisQueConcedem,
+                ExcecaoIndividual = ehProprietario ? null : excecao?.Concedida,
+                Motivo = ehProprietario ? null : excecao?.Motivo
+            });
         }
 
-        throw new AplicacaoExcecao("Você não tem permissão para executar esta operação.", StatusCodes.Status403Forbidden);
+        return resultado;
     }
 
-    private async Task ValidarPermissoesExistentesAsync(IEnumerable<long> permissaoIds)
+    private async Task SincronizarCatalogoAsync()
     {
-        var idsDistintos = permissaoIds.Distinct().ToList();
-        if (idsDistintos.Count == 0)
-            return;
+        var definicoes = CatalogoPermissoes.Todas
+            .Select(d => new Permissao
+            {
+                Codigo = d.Codigo,
+                Nome = d.Nome,
+                Modulo = d.Modulo,
+                Descricao = d.Descricao,
+                Ativo = true
+            });
 
-        var catalogo = await _permissaoRepository.ListarTodasPermissoesAsync();
-        var idsValidos = catalogo.Select(p => p.Id).ToHashSet();
-
-        if (idsDistintos.Any(id => !idsValidos.Contains(id)))
-            throw AplicacaoExcecao.DadoInvalido("Uma ou mais permissões informadas são inválidas.");
+        await _permissaoRepository.SincronizarCatalogoPermissoesAsync(definicoes);
     }
 
-    private async Task GarantirCatalogoNoBancoAsync()
+    private string ObterChaveVersaoEmpresa(long empresaId) => $"perm:ver:{empresaId}";
+
+    private string ObterChaveCache(long empresaId, long usuarioId)
     {
-        await _permissaoRepository.GarantirCatalogoPermissoesAsync(ObterCatalogoPadrao());
+        var versao = _cache.Get<long>(ObterChaveVersaoEmpresa(empresaId));
+        return $"perm:eff:{empresaId}:{versao}:{usuarioId}";
     }
-
-    private async Task GarantirGruposPadraoAsync(long empresaId)
-    {
-        var existentes = await _permissaoRepository.ListarGruposDaEmpresaAsync(empresaId);
-        if (existentes.Count > 0)
-            return;
-
-        var catalogo = await _permissaoRepository.ListarTodasPermissoesAsync();
-
-        var grupoProprietario = await _permissaoRepository.AdicionarGrupoAsync(new GrupoPermissao
-        {
-            EmpresaId = empresaId,
-            Nome = ConstantesAutenticacao.Papeis.Proprietario
-        });
-        await _permissaoRepository.AtualizarPermissoesDoGrupoAsync(
-            grupoProprietario.Id,
-            catalogo.Select(p => p.Id).ToList());
-
-        var codigosPadraoBarbeiro = new HashSet<string>
-        {
-            "agenda.lancar",
-            "agenda.consultar_propria",
-            "historico.consultar_proprio",
-            "comissoes.consultar_proprias"
-        };
-
-        var grupoBarbeiro = await _permissaoRepository.AdicionarGrupoAsync(new GrupoPermissao
-        {
-            EmpresaId = empresaId,
-            Nome = ConstantesAutenticacao.Papeis.Barbeiro
-        });
-        await _permissaoRepository.AtualizarPermissoesDoGrupoAsync(
-            grupoBarbeiro.Id,
-            catalogo.Where(p => codigosPadraoBarbeiro.Contains(p.Codigo)).Select(p => p.Id).ToList());
-    }
-
-    private static List<Permissao> ObterCatalogoPadrao() =>
-    [
-        new() { Codigo = "barbearia.gerenciar", Nome = "Gerenciar barbearia", Modulo = "Barbearia" },
-        new() { Codigo = "clientes.cadastrar", Nome = "Cadastrar clientes", Modulo = "Clientes" },
-        new() { Codigo = "servicos.cadastrar", Nome = "Cadastrar serviços", Modulo = "Serviços" },
-        new() { Codigo = "profissionais.gerenciar", Nome = "Gerenciar profissionais", Modulo = "Profissionais" },
-        new() { Codigo = "agenda.lancar", Nome = "Lançar agendamentos", Modulo = "Agenda" },
-        new() { Codigo = "agenda.consultar_geral", Nome = "Consultar agenda geral", Modulo = "Agenda" },
-        new() { Codigo = "agenda.consultar_propria", Nome = "Consultar própria agenda", Modulo = "Agenda" },
-        new() { Codigo = "historico.consultar_proprio", Nome = "Consultar histórico próprio", Modulo = "Agenda" },
-        new() { Codigo = "comissoes.consultar_proprias", Nome = "Consultar comissões próprias", Modulo = "Financeiro" },
-        new() { Codigo = "usuarios.gerenciar", Nome = "Gerenciar usuários", Modulo = "Usuários" },
-        new() { Codigo = "permissoes.gerenciar", Nome = "Gerenciar permissões", Modulo = "Permissões" },
-        new() { Codigo = "financeiro.consultar_geral", Nome = "Consultar financeiro geral", Modulo = "Financeiro" }
-    ];
 }

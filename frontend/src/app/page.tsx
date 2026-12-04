@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   Banknote,
@@ -16,12 +17,17 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { navigationGroups } from "@/components/layout/Navigation";
 import { Button } from "@/components/ui/button/Button";
 import { Loading } from "@/components/feedback/Loading";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Toast } from "@/components/feedback/Toast";
-import { useTheme } from "@/components/providers/AppProviders";
 import { useDashboard, type DashboardIconName } from "@/modules/dashboard";
+import {
+  temPermissao,
+  useLogoutMutation,
+  useSessaoAtual,
+} from "@/modules/auth";
 
 const iconMap: Record<DashboardIconName, LucideIcon> = {
   calendar: Calendar,
@@ -36,18 +42,34 @@ const iconMap: Record<DashboardIconName, LucideIcon> = {
 };
 
 export default function HomePage() {
+  const router = useRouter();
+  const sessaoQuery = useSessaoAtual();
+  const logoutMutation = useLogoutMutation();
   const { data, isLoading, isError, refetch } = useDashboard();
-  const { setCorPrimaria } = useTheme();
   const [activeKey, setActiveKey] = useState("inicio");
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (data?.usuario.corPrimaria) {
-      setCorPrimaria(data.usuario.corPrimaria);
+    if (sessaoQuery.isError) {
+      router.replace("/login");
+    } else if (sessaoQuery.data?.ehAdmSistema) {
+      router.replace("/admin");
     }
-  }, [data?.usuario.corPrimaria, setCorPrimaria]);
+  }, [sessaoQuery.isError, sessaoQuery.data, router]);
+
+  const filteredNavGroups = useMemo(() => {
+    const usuarioSessao = sessaoQuery.data;
+    if (!usuarioSessao) return navigationGroups;
+    return navigationGroups
+      .map((group) =>
+        group.filter(
+          (item) => !item.permissao || temPermissao(usuarioSessao, item.permissao)
+        )
+      )
+      .filter((group) => group.length > 0);
+  }, [sessaoQuery.data]);
 
   function showToast(message: string) {
     setToastMessage(message);
@@ -58,12 +80,21 @@ export default function HomePage() {
 
   function handleSelect(key: string, label: string) {
     setActiveKey(key);
+    if (key === "usuarios") {
+      router.push("/usuarios");
+      return;
+    }
     if (key !== "inicio") {
       showToast(`Abrindo ${label}...`);
     }
   }
 
-  if (isLoading) {
+  async function handleLogout() {
+    await logoutMutation.mutateAsync();
+    router.replace("/login");
+  }
+
+  if (sessaoQuery.isLoading || isLoading || !sessaoQuery.data) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background dark:bg-dark-bg">
         <Loading label="Carregando painel..." />
@@ -82,7 +113,8 @@ export default function HomePage() {
     );
   }
 
-  const { usuario, indicadores, atalhos } = data;
+  const { indicadores, atalhos } = data;
+  const usuario = sessaoQuery.data;
   const primeiroNome = usuario.nomeUsuario.split(" ")[0];
 
   return (
@@ -90,9 +122,11 @@ export default function HomePage() {
       <AppShell
         usuario={usuario}
         activeKey={activeKey}
+        navGroups={filteredNavGroups}
         onSelectItem={handleSelect}
+        onLogout={handleLogout}
       >
-        <PageHeader title={`Bem-vinda de volta, ${primeiroNome}!`} centered />
+        <PageHeader title={`Bem-vindo(a) de volta, ${primeiroNome}!`} centered />
 
         {/* Resumo do dia (KPIs) */}
         <section

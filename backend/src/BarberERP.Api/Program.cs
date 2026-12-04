@@ -1,5 +1,6 @@
 using BarberERP.Api.Compartilhado.Auditoria;
 using BarberERP.Api.Compartilhado.Autenticacao;
+using BarberERP.Api.Compartilhado.Autorizacao;
 using BarberERP.Api.Compartilhado.Comandos;
 using BarberERP.Api.Compartilhado.Contexto;
 using BarberERP.Api.Compartilhado.Excecoes;
@@ -8,9 +9,12 @@ using BarberERP.Api.Compartilhado.Persistencia;
 using BarberERP.Api.Modulos.AdminSistema.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Repositories;
 using BarberERP.Api.Modulos.Autenticacao.Services;
+using BarberERP.Api.Modulos.Empresas.Repositories;
+using BarberERP.Api.Modulos.Empresas.Services;
 using BarberERP.Api.Modulos.Usuarios.Repositories;
 using BarberERP.Api.Modulos.Usuarios.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Context;
@@ -48,24 +52,35 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, opcoes) =>
 });
 
 // 4. Repositórios e Serviços dos Módulos
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IAdmSistemaRepository, AdmSistemaRepository>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IPerfilRepository, PerfilRepository>();
 builder.Services.AddScoped<IPermissaoRepository, PermissaoRepository>();
 builder.Services.AddScoped<IProvedorIdentidadeAutenticacao, ProvedorIdentidadeAutenticacao>();
 builder.Services.AddScoped<IPermissaoService, PermissaoService>();
+builder.Services.AddScoped<IPerfilService, PerfilService>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+builder.Services.AddScoped<IEmpresaRepository, EmpresaRepository>();
+builder.Services.AddScoped<IEmpresaService, EmpresaService>();
 
 builder.Services.AddScoped<ISessaoRepository, SessaoRepository>();
 builder.Services.AddScoped<IRastroSegurancaRepository, RastroSegurancaRepository>();
 builder.Services.AddScoped<IAutenticacaoService, AutenticacaoService>();
 
-// 5. Autenticação por Cookie HttpOnly e Autorização
+// 5. Autenticação por Cookie HttpOnly e Autorização dinâmica por permissões
 builder.Services
     .AddAuthentication(AutenticacaoCookieHandler.NomeEsquema)
     .AddScheme<AuthenticationSchemeOptions, AutenticacaoCookieHandler>(
         AutenticacaoCookieHandler.NomeEsquema, _ => { });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(opcoes =>
+{
+    opcoes.AddPolicy("SomenteAdmSistema", politica =>
+        politica.RequireClaim(ConstantesAutenticacao.Claims.Papel, ConstantesAutenticacao.Papeis.AdmSistema));
+});
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, ProvedorPoliticasPermissao>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissaoAuthorizationHandler>();
 
 // 6. CORS restrito ao frontend (necessário para enviar cookies com credentials: include)
 var origensPermitidas = builder.Configuration.GetSection("Cors:OrigensPermitidas").Get<string[]>() ?? [];
