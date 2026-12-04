@@ -73,12 +73,15 @@ public class EmpresaService : IEmpresaService
             slugFinal = $"{slugBase}-{sufixo}";
         }
 
+        var corPrimaria = NormalizarCorPrimaria(dto.CorPrimaria);
+
         var empresa = new Empresa
         {
             Nome = dto.Nome.Trim(),
             Slug = slugFinal,
             FusoHorario = string.IsNullOrWhiteSpace(dto.FusoHorario) ? "America/Sao_Paulo" : dto.FusoHorario.Trim(),
             Ativa = dto.Ativa,
+            CorPrimaria = corPrimaria,
             PlanoId = dto.PlanoId,
             DataVencimento = dto.DataVencimento,
             CriadoEm = DateTime.UtcNow
@@ -117,6 +120,7 @@ public class EmpresaService : IEmpresaService
             Slug = empresa.Slug,
             FusoHorario = empresa.FusoHorario,
             Ativa = empresa.Ativa,
+            CorPrimaria = empresa.CorPrimaria,
             PlanoId = empresa.PlanoId,
             DataVencimento = empresa.DataVencimento,
             CriadoEm = empresa.CriadoEm,
@@ -151,6 +155,8 @@ public class EmpresaService : IEmpresaService
         if (!string.IsNullOrWhiteSpace(dto.FusoHorario))
             empresa.FusoHorario = dto.FusoHorario.Trim();
         empresa.Ativa = dto.Ativa;
+        if (dto.CorPrimaria != null)
+            empresa.CorPrimaria = NormalizarCorPrimaria(dto.CorPrimaria);
         empresa.PlanoId = dto.PlanoId;
         empresa.DataVencimento = dto.DataVencimento;
 
@@ -166,6 +172,7 @@ public class EmpresaService : IEmpresaService
             Slug = empresa.Slug,
             FusoHorario = empresa.FusoHorario,
             Ativa = empresa.Ativa,
+            CorPrimaria = empresa.CorPrimaria,
             PlanoId = empresa.PlanoId,
             DataVencimento = empresa.DataVencimento,
             CriadoEm = empresa.CriadoEm
@@ -282,6 +289,18 @@ public class EmpresaService : IEmpresaService
             Perfil = perfilAlvo.Nome,
             Ativo = vinculo.Ativo && usuario.Ativo
         };
+    }
+
+    private static string? NormalizarCorPrimaria(string? cor)
+    {
+        if (string.IsNullOrWhiteSpace(cor))
+            return null;
+
+        var valor = cor.Trim().ToUpperInvariant();
+        if (!Regex.IsMatch(valor, @"^#[0-9A-F]{6}$"))
+            throw AplicacaoExcecao.DadoInvalido("Cor primária inválida. Informe no formato hexadecimal #RRGGBB.");
+
+        return valor;
     }
 
     private static string GerarSlug(string texto)

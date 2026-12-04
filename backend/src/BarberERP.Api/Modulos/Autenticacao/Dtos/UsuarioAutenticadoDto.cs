@@ -10,6 +10,7 @@ public class UsuarioAutenticadoDto
     public string Email { get; set; } = string.Empty;
     public long? EmpresaId { get; set; }
     public string NomeEmpresa { get; set; } = string.Empty;
+    public string? CorPrimaria { get; set; }
     public string Papel { get; set; } = string.Empty;
     public bool EhAdmSistema { get; set; }
     public bool ExigeTrocaSenha { get; set; }

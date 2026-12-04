@@ -150,6 +150,7 @@ public class ProvedorIdentidadeAutenticacao : IProvedorIdentidadeAutenticacao
         {
             EmpresaId = v.EmpresaId,
             NomeEmpresa = v.Empresa.Nome,
+            CorPrimaria = v.Empresa.CorPrimaria,
             Papel = papel,
             Perfis = perfisAtivos.Select(p => p.Nome).OrderBy(n => n).ToList()
         };

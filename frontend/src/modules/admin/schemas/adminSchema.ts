@@ -7,6 +7,9 @@ export const empresaMasterSchema = z
     slug: z.string().trim().optional(),
     fusoHorario: z.string().trim().min(3, "Informe o fuso horário."),
     ativa: z.boolean(),
+    corPrimaria: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, "Informe uma cor hexadecimal válida (ex.: #163A66)."),
     responsavelNome: z.string().trim().optional(),
     responsavelEmail: z.string().trim().optional(),
     responsavelTelefone: z.string().trim().optional(),

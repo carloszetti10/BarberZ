@@ -49,6 +49,7 @@ public class EmpresaRepository : IEmpresaRepository
                 Slug = e.Slug,
                 FusoHorario = e.FusoHorario,
                 Ativa = e.Ativa,
+                CorPrimaria = e.CorPrimaria,
                 PlanoId = e.PlanoId,
                 DataVencimento = e.DataVencimento,
                 CriadoEm = e.CriadoEm,

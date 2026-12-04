@@ -17,6 +17,7 @@ public class EmpresaConfiguration : IEntityTypeConfiguration<Empresa>
         builder.Property(e => e.Slug).HasColumnName("slug").HasMaxLength(100).IsRequired();
         builder.Property(e => e.FusoHorario).HasColumnName("fuso_horario").HasMaxLength(60).IsRequired();
         builder.Property(e => e.Ativa).HasColumnName("ativa").IsRequired();
+        builder.Property(e => e.CorPrimaria).HasColumnName("cor_primaria").HasMaxLength(7);
         builder.Property(e => e.PlanoId).HasColumnName("plano_id");
         builder.Property(e => e.DataVencimento).HasColumnName("data_vencimento");
         builder.Property(e => e.CriadoEm).HasColumnName("criado_em").IsRequired();

@@ -308,6 +308,11 @@ namespace BarberERP.Api.Compartilhado.Persistencia.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("ativa");
 
+                    b.Property<string>("CorPrimaria")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("cor_primaria");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");

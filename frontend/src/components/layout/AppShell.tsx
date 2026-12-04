@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 import { PageContainer } from "./PageContainer";
+import { useTheme } from "@/components/providers/AppProviders";
 import type { NavItem } from "./Navigation";
 import type { UsuarioSessao } from "@/types/common";
 
@@ -40,7 +41,12 @@ export function AppShell({
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const { setCorPrimaria } = useTheme();
   const initials = getInitials(usuario.nomeUsuario);
+
+  useEffect(() => {
+    setCorPrimaria(isMaster ? null : usuario.corPrimaria ?? null);
+  }, [isMaster, usuario.corPrimaria, setCorPrimaria]);
 
   return (
     <div className="min-h-dvh flex flex-col bg-background dark:bg-dark-bg text-on-background dark:text-dark-text">

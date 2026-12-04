@@ -18,6 +18,7 @@ export interface UsuarioAutenticado {
   email: string;
   empresaId?: number | null;
   nomeEmpresa: string;
+  corPrimaria?: string | null;
   papel: string;
   ehAdmSistema: boolean;
   exigeTrocaSenha: boolean;

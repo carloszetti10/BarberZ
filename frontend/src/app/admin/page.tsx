@@ -32,6 +32,7 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Loading } from "@/components/feedback/Loading";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { Toast } from "@/components/feedback/Toast";
+import { defaultPrimaryColor } from "@/lib/theme";
 import {
   useAdminPanel,
   empresaMasterSchema,
@@ -91,6 +92,7 @@ export default function AdminPage() {
       slug: "",
       fusoHorario: "America/Sao_Paulo",
       ativa: true,
+      corPrimaria: defaultPrimaryColor,
       responsavelNome: "",
       responsavelEmail: "",
       responsavelTelefone: "",
@@ -127,6 +129,7 @@ export default function AdminPage() {
       slug: "",
       fusoHorario: "America/Sao_Paulo",
       ativa: true,
+      corPrimaria: defaultPrimaryColor,
       responsavelNome: "",
       responsavelEmail: "",
       responsavelTelefone: "",
@@ -144,6 +147,7 @@ export default function AdminPage() {
       slug: empresa.slug,
       fusoHorario: empresa.fusoHorario || "America/Sao_Paulo",
       ativa: empresa.ativa,
+      corPrimaria: empresa.corPrimaria || defaultPrimaryColor,
       responsavelNome: "",
       responsavelEmail: "",
       responsavelTelefone: "",
@@ -235,13 +239,20 @@ export default function AdminPage() {
       key: "empresa",
       header: "Empresa",
       render: (item) => (
-        <div className="flex flex-col">
-          <span className="text-[13px] font-semibold text-on-surface dark:text-dark-text whitespace-nowrap">
-            {item.nome}
-          </span>
-          <span className="text-xs font-mono text-on-surface-variant dark:text-dark-muted">
-            {item.slug}
-          </span>
+        <div className="flex items-center gap-2.5">
+          <span
+            className="h-3 w-3 shrink-0 rounded-full border border-outline-variant dark:border-dark-border"
+            style={{ backgroundColor: item.corPrimaria || defaultPrimaryColor }}
+            title={`Cor primária: ${item.corPrimaria || defaultPrimaryColor}`}
+          />
+          <div className="flex flex-col">
+            <span className="text-[13px] font-semibold text-on-surface dark:text-dark-text whitespace-nowrap">
+              {item.nome}
+            </span>
+            <span className="text-xs font-mono text-on-surface-variant dark:text-dark-muted">
+              {item.slug}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -398,6 +409,7 @@ export default function AdminPage() {
   const isUsersView = activeKey === "usuarios";
   const usuariosAtivos = usuarios.filter((u) => u.ativo).length;
   const empresasComUsuarios = new Set(usuarios.map((u) => u.empresaId)).size;
+  const corPrimariaAtual = companyForm.watch("corPrimaria");
 
   return (
     <>
@@ -660,24 +672,56 @@ export default function AdminPage() {
             </FormField>
           </div>
 
-          <FormField
-            id="field-status"
-            label="Status"
-            error={companyForm.formState.errors.ativa?.message}
-          >
-            <Select
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField
               id="field-status"
-              value={companyForm.watch("ativa") ? "true" : "false"}
-              onChange={(e) =>
-                companyForm.setValue("ativa", e.target.value === "true", {
-                  shouldValidate: true,
-                })
-              }
+              label="Status"
+              error={companyForm.formState.errors.ativa?.message}
             >
-              <option value="true">Ativa</option>
-              <option value="false">Suspensa</option>
-            </Select>
-          </FormField>
+              <Select
+                id="field-status"
+                value={companyForm.watch("ativa") ? "true" : "false"}
+                onChange={(e) =>
+                  companyForm.setValue("ativa", e.target.value === "true", {
+                    shouldValidate: true,
+                  })
+                }
+              >
+                <option value="true">Ativa</option>
+                <option value="false">Suspensa</option>
+              </Select>
+            </FormField>
+
+            <FormField
+              id="field-cor-primaria"
+              label="Cor primária"
+              error={companyForm.formState.errors.corPrimaria?.message}
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Selecionar cor primária"
+                  value={
+                    /^#[0-9a-fA-F]{6}$/.test(corPrimariaAtual)
+                      ? corPrimariaAtual
+                      : defaultPrimaryColor
+                  }
+                  onChange={(e) =>
+                    companyForm.setValue("corPrimaria", e.target.value.toUpperCase(), {
+                      shouldValidate: true,
+                    })
+                  }
+                  className="h-11 w-12 shrink-0 cursor-pointer rounded-lg border border-outline-variant dark:border-dark-border bg-surface p-1"
+                />
+                <Input
+                  id="field-cor-primaria"
+                  placeholder="#163A66"
+                  className="font-mono uppercase"
+                  {...companyForm.register("corPrimaria")}
+                />
+              </div>
+            </FormField>
+          </div>
 
           {!editingCompany && (
             <div className="flex flex-col gap-3 rounded-lg border border-outline-variant dark:border-dark-border p-3">

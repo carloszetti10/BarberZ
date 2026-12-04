@@ -131,7 +131,8 @@ public class AutenticacaoService : IAutenticacaoService
             dadosLogin.ManterConectado,
             enderecoIp,
             agenteUsuario,
-            agora);
+            agora,
+            barbeariaEscolhida.CorPrimaria);
     }
 
     private async Task<(RespostaLoginDto Resposta, string? TokenBrutoSessao)> CriarSessaoLoginAsync(
@@ -143,7 +144,8 @@ public class AutenticacaoService : IAutenticacaoService
         bool manterConectado,
         string enderecoIp,
         string? agenteUsuario,
-        DateTime agora)
+        DateTime agora,
+        string? corPrimaria = null)
     {
         var (tokenBruto, hashToken) = GeradorTokenSessao.Gerar();
         var duracaoDias = manterConectado ? _opcoes.SessaoDuracaoMaximaDias : 1;
@@ -182,6 +184,7 @@ public class AutenticacaoService : IAutenticacaoService
                 Email = usuario.Email,
                 EmpresaId = empresaId,
                 NomeEmpresa = nomeEmpresa,
+                CorPrimaria = corPrimaria,
                 Papel = papel,
                 EhAdmSistema = ehAdmSistema,
                 ExigeTrocaSenha = usuario.ExigeTrocaSenha,
@@ -219,6 +222,7 @@ public class AutenticacaoService : IAutenticacaoService
 
         var empresaIdAtiva = ObterEmpresaIdOpcional();
         var nomeEmpresa = "Administração do Sistema";
+        string? corPrimaria = null;
         var perfis = ehAdmSistema
             ? new List<string> { "Administrador do Sistema" }
             : new List<string>();
@@ -228,6 +232,7 @@ public class AutenticacaoService : IAutenticacaoService
             var barbearias = await _identidade.ListarBarbeariasAtivasDoUsuarioAsync(usuario.UsuarioId);
             var vinculoAtivo = barbearias.FirstOrDefault(b => b.EmpresaId == empresaIdAtiva.Value);
             nomeEmpresa = vinculoAtivo?.NomeEmpresa ?? string.Empty;
+            corPrimaria = vinculoAtivo?.CorPrimaria;
             if (vinculoAtivo != null)
                 perfis = vinculoAtivo.Perfis;
         }
@@ -243,6 +248,7 @@ public class AutenticacaoService : IAutenticacaoService
             Email = usuario.Email,
             EmpresaId = empresaIdAtiva,
             NomeEmpresa = nomeEmpresa,
+            CorPrimaria = corPrimaria,
             Papel = _usuarioLogado.Papel,
             EhAdmSistema = ehAdmSistema,
             ExigeTrocaSenha = usuario.ExigeTrocaSenha,

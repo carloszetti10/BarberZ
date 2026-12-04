@@ -20,6 +20,7 @@ export const adminService = {
       slug: valores.slug?.trim() || undefined,
       fusoHorario: valores.fusoHorario,
       ativa: valores.ativa,
+      corPrimaria: valores.corPrimaria.toUpperCase(),
       responsavelNome: valores.responsavelNome?.trim() || undefined,
       responsavelEmail: valores.responsavelEmail?.trim() || undefined,
       responsavelTelefone: valores.responsavelTelefone?.trim() || undefined,

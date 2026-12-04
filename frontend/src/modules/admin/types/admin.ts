@@ -4,6 +4,7 @@ export interface EmpresaMaster {
   slug: string;
   fusoHorario: string;
   ativa: boolean;
+  corPrimaria?: string | null;
   planoId?: number | null;
   dataVencimento?: string | null;
   criadoEm: string;

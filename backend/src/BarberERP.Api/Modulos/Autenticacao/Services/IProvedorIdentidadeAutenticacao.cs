@@ -35,6 +35,7 @@ public class VinculoBarbeariaDto
 {
     public long EmpresaId { get; set; }
     public string NomeEmpresa { get; set; } = string.Empty;
+    public string? CorPrimaria { get; set; }
     public string Papel { get; set; } = string.Empty;
     public List<string> Perfis { get; set; } = new();
 }
