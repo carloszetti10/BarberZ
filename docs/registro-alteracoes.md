@@ -33,3 +33,11 @@ Histórico de alterações solicitadas e aplicadas no projeto.
     - `frontend/src/modules/auth/hooks/useAuth.ts`: atualizado usuário de preview para `preview@agendaerp.local` e `Empresa Preview`.
   - **Tipagem:** Renomeada a interface `UsuarioBarbearia` para `UsuarioEmpresa` em `frontend/src/modules/usuarios/types/usuarios.ts`, `usuariosService.ts` e `app/usuarios/page.tsx`.
 - **Observação de compatibilidade:** Mantido o cabeçalho HTTP `X-Requested-With: "BarberERP"` em `frontend/src/services/api/httpClient.ts` e as chaves de `localStorage` em `AppProviders.tsx` para preservar compatibilidade com o backend e preferências salvas.
+
+## 2026-12-07 — Fluxo de Agendamento Online do Cliente Final (`/b/[slug]`)
+
+- **Solicitação:** Criar o front-end mobile-first do agendamento online para o cliente final (sem backend de horários ainda), com acesso por celular + senha (suportando parâmetro de auto-cadastro vs. somente cadastrados pelo estabelecimento), ajuste de cadastro do cliente, escolha obrigatória de colaborador na Etapa 1 (sem "Sem preferência"), seleção múltipla de serviços na Etapa 2, agenda de 14 dias na Etapa 3, confirmação na Etapa 4, tela de sucesso e estados extras (skeleton, erro de conexão, horário ocupado e validação inline).
+- **Alterações realizadas:**
+  - Criado o módulo `frontend/src/modules/agendamento-publico/` (`types`, `utils`, `services` e `components`).
+  - Criada a rota pública `frontend/src/app/b/[slug]/page.tsx`.
+  - Criada a documentação detalhada em `docs/agendamento-online-cliente.md`.
