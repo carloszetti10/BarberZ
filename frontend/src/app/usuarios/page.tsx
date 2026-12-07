@@ -50,7 +50,7 @@ import {
   type Perfil,
   type PerfilFormValues,
   type PermissaoSistema,
-  type UsuarioBarbearia,
+  type UsuarioEmpresa,
 } from "@/modules/usuarios";
 
 type AbaAtiva = "usuarios" | "perfis";
@@ -74,10 +74,10 @@ export default function UsuariosPage() {
   const [pagina] = useState(1);
 
   const [modalUsuarioAberto, setModalUsuarioAberto] = useState(false);
-  const [editandoUsuario, setEditandoUsuario] = useState<UsuarioBarbearia | null>(null);
+  const [editandoUsuario, setEditandoUsuario] = useState<UsuarioEmpresa | null>(null);
   const [erroModal, setErroModal] = useState<string | null>(null);
 
-  const [usuarioExcecoesAlvo, setUsuarioExcecoesAlvo] = useState<UsuarioBarbearia | null>(null);
+  const [usuarioExcecoesAlvo, setUsuarioExcecoesAlvo] = useState<UsuarioEmpresa | null>(null);
   const [excecoesEdicao, setExcecoesEdicao] = useState<Record<string, boolean | null>>({});
 
   const [modalPerfilAberto, setModalPerfilAberto] = useState(false);
@@ -176,7 +176,7 @@ export default function UsuariosPage() {
     setModalUsuarioAberto(true);
   }
 
-  function abrirEditarUsuario(item: UsuarioBarbearia) {
+  function abrirEditarUsuario(item: UsuarioEmpresa) {
     setEditandoUsuario(item);
     setErroModal(null);
     editarForm.reset({
@@ -331,7 +331,7 @@ export default function UsuariosPage() {
     );
   }
 
-  const usuarioColumns: DataTableColumn<UsuarioBarbearia>[] = [
+  const usuarioColumns: DataTableColumn<UsuarioEmpresa>[] = [
     {
       key: "usuario",
       header: "Usuário",

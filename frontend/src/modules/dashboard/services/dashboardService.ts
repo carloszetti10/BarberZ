@@ -35,7 +35,7 @@ const resumoBaseDashboard: DashboardResumo = {
       icone: "plus-circle",
     },
     { chave: "clientes", titulo: "Clientes", icone: "users" },
-    { chave: "servicos", titulo: "Serviços e Combos", icone: "scissors" },
+    { chave: "servicos", titulo: "Serviços e Pacotes", icone: "briefcase" },
   ],
 };
 

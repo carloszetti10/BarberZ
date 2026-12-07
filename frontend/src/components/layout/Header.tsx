@@ -6,7 +6,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Scissors,
+  CalendarCheck,
   HelpCircle,
   Bell,
   Moon,
@@ -72,9 +72,9 @@ export function Header({
         </button>
 
         <div className="flex items-center gap-2 min-w-0">
-          <Scissors className="h-[22px] w-[22px] shrink-0 text-on-topbar" aria-hidden="true" />
+          <CalendarCheck className="h-[22px] w-[22px] shrink-0 text-on-topbar" aria-hidden="true" />
           <span className="truncate text-[18px] font-semibold leading-none text-on-topbar">
-            Barber ERP
+            Agenda ERP
           </span>
           {badge && (
             <span className="hidden sm:inline-block rounded bg-primary px-2 py-0.5 text-xs font-medium text-on-primary">

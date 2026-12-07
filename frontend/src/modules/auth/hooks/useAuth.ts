@@ -6,10 +6,31 @@ export const authQueryKeys = {
   sessao: ["auth", "eu"] as const,
 };
 
+const isDevBypassAuth =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === "true";
+
+const devMockUsuario: UsuarioAutenticado = {
+  usuarioId: 1,
+  nomeUsuario: "Usuário Preview",
+  email: "preview@agendaerp.local",
+  empresaId: 1,
+  nomeEmpresa: "Empresa Preview",
+  corPrimaria: null,
+  papel: "Proprietario",
+  ehAdmSistema: false,
+  exigeTrocaSenha: false,
+  perfis: ["PROPRIETARIO"],
+  permissoes: ["usuarios.visualizar"],
+};
+
 export function useSessaoAtual() {
   return useQuery({
     queryKey: authQueryKeys.sessao,
-    queryFn: () => authService.obterUsuarioAtual(),
+    queryFn: () =>
+      isDevBypassAuth
+        ? Promise.resolve(devMockUsuario)
+        : authService.obterUsuarioAtual(),
     retry: false,
     staleTime: 60_000,
   });
@@ -32,7 +53,8 @@ export function useLogoutMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => authService.logout(),
+    mutationFn: () =>
+      isDevBypassAuth ? Promise.resolve() : authService.logout(),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: authQueryKeys.sessao });
     },

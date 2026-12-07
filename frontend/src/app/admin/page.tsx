@@ -427,7 +427,7 @@ export default function AdminPage() {
           <div className="flex flex-col gap-6">
             <PageHeader
               title="Gerenciamento de empresas"
-              subtitle="Cadastre, altere ou exclua barbearias conectadas ao sistema"
+              subtitle="Cadastre, altere ou exclua empresas conectadas ao sistema"
               actions={
                 <Button onClick={openNewCompanyModal}>
                   <Store className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -540,7 +540,7 @@ export default function AdminPage() {
           <div className="flex flex-col gap-6">
             <PageHeader
               title="Gerenciamento de usuários"
-              subtitle="Cadastre e gerencie os usuários vinculados às barbearias"
+              subtitle="Cadastre e gerencie os usuários vinculados às empresas"
               actions={
                 <Button
                   onClick={openNewUserModal}
@@ -638,7 +638,7 @@ export default function AdminPage() {
           >
             <Input
               id="field-name"
-              placeholder="Ex.: Barbearia Central"
+              placeholder="Ex.: Empresa Central"
               {...companyForm.register("nome")}
             />
           </FormField>
@@ -651,7 +651,7 @@ export default function AdminPage() {
             >
               <Input
                 id="field-slug"
-                placeholder="barbearia-central"
+                placeholder="empresa-central"
                 {...companyForm.register("slug")}
               />
             </FormField>
@@ -749,7 +749,7 @@ export default function AdminPage() {
                   <Input
                     id="field-owner-email"
                     type="email"
-                    placeholder="joao@barbearia.com"
+                    placeholder="joao@empresa.com"
                     {...companyForm.register("responsavelEmail")}
                   />
                 </FormField>
@@ -835,7 +835,7 @@ export default function AdminPage() {
               <Input
                 id="user-email"
                 type="email"
-                placeholder="usuario@barbearia.com.br"
+                placeholder="usuario@empresa.com.br"
                 {...userForm.register("email")}
               />
             </FormField>

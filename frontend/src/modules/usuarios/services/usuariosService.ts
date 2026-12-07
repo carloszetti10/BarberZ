@@ -5,7 +5,7 @@ import type {
   Perfil,
   PermissaoEfetivaUsuario,
   PermissaoSistema,
-  UsuarioBarbearia,
+  UsuarioEmpresa,
 } from "../types/usuarios";
 import type {
   AtualizarUsuarioFormValues,
@@ -18,19 +18,19 @@ export const usuariosService = {
     pagina = 1,
     tamanhoPagina = 20,
     busca = ""
-  ): Promise<PaginatedResult<UsuarioBarbearia>> {
+  ): Promise<PaginatedResult<UsuarioEmpresa>> {
     const params = new URLSearchParams({
       pagina: String(pagina),
       tamanhoPagina: String(tamanhoPagina),
     });
     if (busca.trim()) params.set("busca", busca.trim());
-    return apiFetch<PaginatedResult<UsuarioBarbearia>>(
+    return apiFetch<PaginatedResult<UsuarioEmpresa>>(
       `/api/usuarios?${params.toString()}`
     );
   },
 
-  async criarUsuario(dados: CriarUsuarioFormValues): Promise<UsuarioBarbearia> {
-    return apiFetch<UsuarioBarbearia>("/api/usuarios", {
+  async criarUsuario(dados: CriarUsuarioFormValues): Promise<UsuarioEmpresa> {
+    return apiFetch<UsuarioEmpresa>("/api/usuarios", {
       method: "POST",
       body: JSON.stringify(dados),
     });
@@ -39,8 +39,8 @@ export const usuariosService = {
   async atualizarUsuario(
     usuarioEmpresaId: number,
     dados: AtualizarUsuarioFormValues
-  ): Promise<UsuarioBarbearia> {
-    return apiFetch<UsuarioBarbearia>(`/api/usuarios/${usuarioEmpresaId}`, {
+  ): Promise<UsuarioEmpresa> {
+    return apiFetch<UsuarioEmpresa>(`/api/usuarios/${usuarioEmpresaId}`, {
       method: "PUT",
       body: JSON.stringify(dados),
     });

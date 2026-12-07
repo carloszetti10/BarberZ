@@ -4,7 +4,7 @@ export interface UsuarioPerfilResumo {
   codigo?: string | null;
 }
 
-export interface UsuarioBarbearia {
+export interface UsuarioEmpresa {
   usuarioEmpresaId: number;
   usuarioId: number;
   nome: string;

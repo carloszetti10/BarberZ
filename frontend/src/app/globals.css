@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =====================================================================
-   Barber ERP — Tokens de Tema (Padrão Azul Escuro + Modo Escuro)
+   Agenda ERP — Tokens de Tema (Padrão Azul Escuro + Modo Escuro)
    A cor primária padrão (#163A66) pode ser sobrescrita por empresa
    via CSS custom properties (--primary, --topbar, --primary-container, etc.).
    ===================================================================== */

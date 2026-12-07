@@ -16,8 +16,8 @@ const sourceCodePro = Source_Code_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "Início — Barber ERP",
-  description: "Gestão para Barbearias",
+  title: "Início — Agenda ERP",
+  description: "Gestão e Agendamentos",
 };
 
 export default function RootLayout({

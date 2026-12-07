@@ -53,7 +53,7 @@ export function Sidebar({
             collapsed && "lg:p-2"
           )}
         >
-          {/* Seletor da conta / barbearia */}
+          {/* Seletor da conta / empresa */}
           <div
             className={cn(
               "flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-sidebar-hover dark:hover:bg-dark-card-alt cursor-pointer transition-colors",

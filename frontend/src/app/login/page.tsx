@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Scissors,
+  CalendarCheck,
   LogIn,
   Building2,
   ArrowLeft,
@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button/Button";
 import { Input } from "@/components/ui/input/Input";
-import { Checkbox } from "@/components/ui/checkbox/Checkbox";
 import { Badge } from "@/components/ui/badge/Badge";
 import { FormField } from "@/components/forms/FormField";
 import { Alert } from "@/components/feedback/Alert";
@@ -44,7 +43,6 @@ export default function LoginPage() {
     defaultValues: {
       email: "",
       senha: "",
-      manterConectado: false,
     },
   });
 
@@ -69,7 +67,6 @@ export default function LoginPage() {
       const resposta = await loginMutation.mutateAsync({
         email: values.email,
         senha: values.senha,
-        manterConectado: Boolean(values.manterConectado),
       });
 
       if (resposta.requerSelecaoEmpresa) {
@@ -98,7 +95,6 @@ export default function LoginPage() {
       const resposta = await loginMutation.mutateAsync({
         email: credenciaisPendentes.email,
         senha: credenciaisPendentes.senha,
-        manterConectado: Boolean(credenciaisPendentes.manterConectado),
         empresaId,
       });
 
@@ -125,10 +121,10 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-outline-variant dark:border-dark-border bg-surface dark:bg-dark-card p-6 sm:p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center gap-2">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-on-primary">
-            <Scissors className="h-6 w-6" aria-hidden="true" />
+            <CalendarCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-xl font-bold text-on-surface dark:text-dark-text">
-            Barber ERP
+            Agenda ERP
           </h1>
           <p className="text-sm text-on-surface-variant dark:text-dark-muted">
             {empresasDisponiveis
@@ -178,11 +174,6 @@ export default function LoginPage() {
                 {...form.register("senha")}
               />
             </FormField>
-
-            <label className="flex items-center gap-2 text-sm text-on-surface-variant dark:text-dark-muted cursor-pointer select-none">
-              <Checkbox {...form.register("manterConectado")} />
-              <span>Manter conectado neste dispositivo</span>
-            </label>
 
             <Button
               type="submit"

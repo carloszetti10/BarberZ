@@ -7,7 +7,7 @@ export type DashboardIconName =
   | "wallet"
   | "plus-circle"
   | "users"
-  | "scissors";
+  | "briefcase";
 
 export interface IndicadorResumo {
   titulo: string;

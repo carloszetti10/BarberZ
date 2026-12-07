@@ -12,7 +12,7 @@ import {
   Wallet,
   PlusCircle,
   Users,
-  Scissors,
+  Briefcase,
   type LucideIcon,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -38,7 +38,7 @@ const iconMap: Record<DashboardIconName, LucideIcon> = {
   wallet: Wallet,
   "plus-circle": PlusCircle,
   users: Users,
-  scissors: Scissors,
+  briefcase: Briefcase,
 };
 
 export default function HomePage() {
@@ -164,11 +164,11 @@ export default function HomePage() {
           })}
         </section>
 
-        {/* Menu rápido da barbearia */}
+        {/* Menu rápido do estabelecimento */}
         <section aria-label="Menu rápido" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[18px] leading-6 font-semibold text-on-surface dark:text-dark-text">
-              Menu rápido da barbearia
+              Menu rápido do estabelecimento
             </h2>
             <Button
               size="sm"

@@ -5,7 +5,6 @@ import {
   CalendarRange,
   Users,
   IdCard,
-  Scissors,
   Wallet,
   BarChart3,
   Settings,
@@ -14,6 +13,7 @@ import {
   Award,
   ShieldCheck,
   History,
+  Briefcase,
   type LucideIcon,
 } from "lucide-react";
 
@@ -66,9 +66,9 @@ export const navigationGroups: NavItem[][] = [
     },
     {
       key: "servicos",
-      label: "Serviços e combos",
+      label: "Serviços e pacotes",
       href: "#servicos",
-      icon: Scissors,
+      icon: Briefcase,
     },
   ],
   [
