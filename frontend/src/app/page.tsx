@@ -80,8 +80,15 @@ export default function HomePage() {
 
   function handleSelect(key: string, label: string) {
     setActiveKey(key);
-    if (key === "usuarios") {
-      router.push("/usuarios");
+    const rotas: Record<string, string> = {
+      usuarios: "/usuarios",
+      clientes: "/clientes",
+      colaboradores: "/profissionais",
+      servicos: "/servicos",
+      configuracoes: "/configuracoes",
+    };
+    if (rotas[key]) {
+      router.push(rotas[key]);
       return;
     }
     if (key !== "inicio") {

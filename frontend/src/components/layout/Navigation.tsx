@@ -50,11 +50,11 @@ export const navigationGroups: NavItem[][] = [
       href: "#horarios-semana",
       icon: CalendarRange,
     },
-    { key: "clientes", label: "Clientes", href: "#clientes", icon: Users },
+    { key: "clientes", label: "Clientes", href: "/clientes", icon: Users },
     {
       key: "colaboradores",
-      label: "Colaboradores",
-      href: "#colaboradores",
+      label: "Profissionais",
+      href: "/profissionais",
       icon: IdCard,
     },
     {
@@ -67,7 +67,7 @@ export const navigationGroups: NavItem[][] = [
     {
       key: "servicos",
       label: "Serviços e pacotes",
-      href: "#servicos",
+      href: "/servicos",
       icon: Briefcase,
     },
   ],
@@ -87,7 +87,7 @@ export const navigationGroups: NavItem[][] = [
     {
       key: "configuracoes",
       label: "Configurações",
-      href: "#configuracoes",
+      href: "/configuracoes",
       icon: Settings,
     },
   ],
@@ -140,7 +140,7 @@ export const masterNavigationGroups: NavItem[][] = [
     {
       key: "configuracoes",
       label: "Configurações",
-      href: "#configuracoes",
+      href: "/configuracoes",
       icon: Settings,
     },
   ],
